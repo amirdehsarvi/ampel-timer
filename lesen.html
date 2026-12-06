@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lesen">
+<link rel="apple-touch-icon" href="lesen-icon.png">
+<title>Lese-Detektiv</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;700;800&display=swap">
+<style>
+/* Home (lessons, 90 stories in three levels) -> Lesson (the reading tricks, with small practice tasks)
+   -> Story (text first, then questions one by one; a wrong answer points back to the sentence in the text). */
+:root{
+  --bg1:#fff6e8; --bg2:#ffe2c2;
+  --ink:#24213b; --muted:#625d7d;
+  --card:#ffffff; --soft:#f3eee6;
+  --accent:#e2572b; --accent2:#2f7de1;
+  --good:#16a34a; --bad:#dc2626; --hit:#fff1a8;
+  --t-steht:#2f7de1; --t-such:#9333ea; --t-kopf:#db2777; --t-wort:#0d9488;
+  --font:'Baloo 2', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+  --read:'Andika', 'Baloo 2', system-ui, sans-serif;
+  color-scheme:light;
+}
+html{background:var(--bg2)}
+body{margin:0; min-height:100vh; background:linear-gradient(170deg, var(--bg1), var(--bg2)) fixed; background-color:var(--bg1);
+  color:var(--ink); font-family:var(--font); -webkit-tap-highlight-color:transparent}
+.app{box-sizing:border-box; padding:12px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+  display:flex; flex-direction:column; align-items:center}
+.screen{width:100%; max-width:680px; display:flex; flex-direction:column; gap:12px}
+.screen[hidden]{display:none}
+h1{margin:8px 0 0; font-size:clamp(34px, 9vw, 52px); line-height:1; text-align:center}
+h2{margin:0 0 6px; font-size:22px; line-height:1.15}
+.sub{margin:0; text-align:center; color:var(--muted); font-size:18px; line-height:1.3}
+.card{background:var(--card); border-radius:22px; padding:16px; box-shadow:0 4px 0 rgba(36,33,59,.08)}
+button{font:inherit; color:inherit; border:0; cursor:pointer; touch-action:manipulation; background:none}
+button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
+.big{width:100%; background:var(--accent); color:#fff; border-radius:20px; font-size:clamp(21px, 5.5vw, 27px); font-weight:800;
+  padding:13px 12px 9px; box-shadow:0 5px 0 rgba(0,0,0,.2); line-height:1.15}
+.big:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.big.blue{background:var(--accent2)}
+.big.green{background:var(--good)}
+.big small{display:block; font-size:15px; font-weight:600; opacity:.92}
+.chip{background:var(--card); border-radius:999px; padding:6px 14px 4px; font-weight:700; font-size:16px; box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.spacer{flex:1}
+.tr{display:block; font-size:.8em; font-weight:600; opacity:.7; margin-top:2px; font-family:var(--font); unicode-bidi:isolate}
+.tr[dir=rtl]{text-align:right}
+
+/* home */
+.stats{display:flex; gap:8px; text-align:center}
+.stats div{flex:1}
+.stats b{display:block; font-size:30px; line-height:1.1}
+.stats span{color:var(--muted); font-size:15px}
+.levels{display:flex; gap:6px; background:var(--soft); border-radius:16px; padding:4px}
+.levels button{flex:1; border-radius:12px; padding:8px 4px 5px; font-weight:800; font-size:17px; color:var(--muted); line-height:1.1}
+.levels button[aria-pressed=true]{background:var(--card); color:var(--ink); box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px}
+.tile{background:var(--soft); border-radius:16px; padding:8px 6px 6px; text-align:center; line-height:1.1; position:relative}
+.tile .em{font-size:30px; display:block}
+.tile .nm{font-size:13px; font-weight:700; display:block; margin-top:2px; min-height:2.2em}
+.tile .st{font-size:12px; letter-spacing:-1px; display:block; margin-top:2px; color:#b45309}
+.tile .no{position:absolute; top:4px; left:8px; font-size:12px; font-weight:800; color:var(--muted)}
+.tile.done{background:#dcfce7}
+.tile.guided::after{content:'🎓'; position:absolute; top:2px; right:6px; font-size:15px}
+
+/* lesson */
+.lesson-card{display:flex; flex-direction:column; gap:10px}
+.lesson-card p{margin:0; font-size:19px; line-height:1.4}
+.steps{display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none}
+.steps li{background:var(--soft); border-radius:16px; padding:10px 12px; font-size:18px; line-height:1.35}
+.steps li b{font-size:20px}
+.dots{display:flex; gap:6px; justify-content:center}
+.dots i{width:10px; height:10px; border-radius:50%; background:#e7d9c6}
+.dots i.on{background:var(--accent)}
+.wq{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.wq div{background:var(--soft); border-radius:14px; padding:8px 10px; font-size:17px; line-height:1.25}
+.wq b{font-size:21px; display:block}
+.type{display:inline-block; color:#fff; border-radius:999px; padding:3px 12px 1px; font-weight:800; font-size:15px}
+.t-steht{background:var(--t-steht)} .t-such{background:var(--t-such)} .t-kopf{background:var(--t-kopf)} .t-wort{background:var(--t-wort)}
+.mini{font-family:var(--read); font-size:20px; line-height:1.6; background:#fffdf7; border:2px dashed #ead9c0; border-radius:16px; padding:10px 12px}
+.words{display:flex; flex-wrap:wrap; gap:6px}
+.words button{background:var(--soft); border-radius:12px; padding:6px 10px 4px; font-size:19px; font-weight:700}
+.words button.right{background:#bbf7d0}
+.words button.wrong{background:#fecaca}
+.say{font-size:18px; font-weight:700; min-height:1.4em}
+.say.ok{color:var(--good)} .say.no{color:var(--bad)}
+.tiles-built{min-height:48px; background:#fffdf7; border:2px dashed #ead9c0; border-radius:14px; padding:6px; display:flex; flex-wrap:wrap; gap:6px; font-family:var(--read); font-size:20px}
+.tiles-built span{background:#dbeafe; border-radius:10px; padding:4px 8px}
+
+/* story */
+.story-head{display:flex; align-items:center; gap:10px}
+.story-head .em{font-size:46px; line-height:1}
+.story-head h2{margin:0; font-size:clamp(22px, 6vw, 30px)}
+.story-head small{color:var(--muted); font-weight:700; font-size:15px}
+.text{font-family:var(--read); font-size:clamp(20px, 5vw, 23px); line-height:1.65; -webkit-user-select:text; user-select:text}
+.text p{margin:0 0 12px}
+.text p:last-child{margin:0}
+.sen{border-radius:6px; transition:background .3s; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.sen.hit{background:var(--hit); box-shadow:0 0 0 3px var(--hit)}
+.sen.tap{cursor:pointer}
+.sen.tap:hover{background:#f6efe0}
+.q-card{border:3px solid transparent}
+.q-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.q-num{font-weight:800; color:var(--muted)}
+.q-text{font-size:clamp(21px, 5.4vw, 25px); font-weight:800; line-height:1.25; margin:8px 0 10px; font-family:var(--read)}
+.opts{display:flex; flex-direction:column; gap:8px}
+.opt{text-align:left; background:var(--soft); border-radius:16px; padding:10px 14px 8px; font-family:var(--read); font-size:20px; line-height:1.3;
+  border:3px solid transparent; box-shadow:0 3px 0 rgba(0,0,0,.07)}
+.opt:active{transform:translateY(2px)}
+.opt.right{background:#dcfce7; border-color:var(--good)}
+.opt.wrong{background:#fee2e2; border-color:var(--bad); opacity:.7}
+.opt[disabled]{cursor:default}
+.tip{background:#fff7d6; border-radius:14px; padding:10px 12px; font-size:18px; line-height:1.35}
+.tip[hidden]{display:none}
+.how{background:#eef2ff; border-radius:14px; padding:10px 12px; font-size:18px; line-height:1.4; display:flex; flex-direction:column; gap:6px}
+.how[hidden]{display:none}
+.how div{background:#fff; border-radius:10px; padding:6px 10px}
+.feedback{font-size:22px; font-weight:800; min-height:1.3em; margin-top:8px}
+.feedback.ok{color:var(--good)} .feedback.no{color:var(--bad)}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.result{text-align:center}
+.result .stars{font-size:46px; letter-spacing:4px}
+.confetti{position:fixed; top:-40px; font-size:28px; pointer-events:none; animation:fall 3s linear forwards; z-index:9}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion: reduce){.shake{animation:none}.confetti{display:none}}
+</style>
+</head>
+<body>
+<main class="app">
+
+  <!-- HOME -->
+  <section class="screen" id="home">
+    <h1>🕵️ Lese-Detektiv</h1>
+    <p class="sub" data-t>Lies genau, finde Beweise, knack jede Frage!</p>
+    <div class="card stats">
+      <div><b id="sDone">0</b><span data-t>📚 gelesen</span></div>
+      <div><b id="sStars">0</b><span data-t>⭐ Sterne</span></div>
+      <div><b id="sBadge">–</b><span data-t>🎓 Ausweis</span></div>
+    </div>
+    <button type="button" class="big blue" id="lessonBtn"><span data-t>🎓 Die Lese-Tricks lernen</span><small data-t>Zuerst hier anfangen!</small></button>
+    <button type="button" class="big" id="nextBtn"><span data-t>▶ Nächste Geschichte</span><small id="nextSub"></small></button>
+    <div class="card">
+      <h2 data-t>Alle Geschichten</h2>
+      <div class="levels" role="group" aria-label="Stufe">
+        <button type="button" id="lv1" data-t>🌱 Stufe 1</button>
+        <button type="button" id="lv2" data-t>🌿 Stufe 2</button>
+        <button type="button" id="lv3" data-t>🌳 Stufe 3</button>
+      </div>
+      <div class="tiles" id="tiles" style="margin-top:10px"></div>
+      <p class="sub" style="font-size:15px; margin-top:10px" data-t>🎓 = Geschichte mit Detektiv-Hilfe: Sie zeigt dir, wie man denkt.</p>
+    </div>
+    <div class="row" style="justify-content:center">
+      <button type="button" class="chip" id="helpBtn">🌐 Deutsch</button>
+      <button type="button" class="chip" id="voiceBtn">🔊</button>
+    </div>
+  </section>
+
+  <!-- LESSON -->
+  <section class="screen" id="lesson" hidden>
+    <div class="row">
+      <button type="button" class="chip" id="lessonBack" data-t>◀ Zurück</button>
+      <span class="spacer"></span>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="card lesson-card" id="lessonBody"></div>
+    <div class="row">
+      <button type="button" class="big" id="lessonPrev" style="flex:1; background:#a8a29e" data-t>◀</button>
+      <button type="button" class="big green" id="lessonNext" style="flex:3" data-t>Weiter ▶</button>
+    </div>
+  </section>
+
+  <!-- STORY -->
+  <section class="screen" id="story" hidden>
+    <div class="row">
+      <button type="button" class="chip" id="storyBack" data-t>◀ Übersicht</button>
+      <span class="spacer"></span>
+      <span class="chip" id="storyStars">⭐ 0</span>
+    </div>
+    <div class="card">
+      <div class="story-head"><span class="em" id="stEm"></span><div><small id="stNo"></small><h2 id="stTitle"></h2></div></div>
+    </div>
+    <div class="card text" id="stText"></div>
+    <button type="button" class="big green" id="readDone"><span data-t>✅ Fertig gelesen – zu den Fragen!</span><small data-t>Tipp: Lies die Geschichte langsam. Wer? Wo? Was passiert?</small></button>
+    <div id="qArea"></div>
+  </section>
+
+</main>
+
+<script src="lesen-geschichten.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+
+// ---------- helper language: German stays, a smaller line in Spanish or Farsi underneath ----------
+let help = load('lsHelp', '');
+if (help !== 'es' && help !== 'fa') help = '';
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+const trSpan = t => '<span class="tr" lang="' + help + '" dir="' + (help === 'fa' ? 'rtl' : 'ltr') + '">' + esc(t) + '</span>';
+const T = x => typeof x === 'string' ? esc(x) : esc(x[0]) + (help && x[help === 'es' ? 1 : 2] ? trSpan(x[help === 'es' ? 1 : 2]) : '');   // x = [de, es, fa]
+const STATIC = {
+  'Lies genau, finde Beweise, knack jede Frage!': ['Lee con atención, busca pruebas, ¡resuelve cada pregunta!', 'با دقت بخوان، مدرک پیدا کن، هر سؤالی را حل کن!'],
+  '📚 gelesen': ['📚 leídas', '📚 خوانده'],
+  '⭐ Sterne': ['⭐ estrellas', '⭐ ستاره'],
+  '🎓 Ausweis': ['🎓 carné de detective', '🎓 کارت کارآگاهی'],
+  '🎓 Die Lese-Tricks lernen': ['Aprender los trucos de lectura', 'یاد گرفتن ترفندهای خواندن'],
+  'Zuerst hier anfangen!': ['¡Empieza aquí primero!', 'اول از اینجا شروع کن!'],
+  '▶ Nächste Geschichte': ['Siguiente historia', 'داستان بعدی'],
+  'Alle Geschichten': ['Todas las historias', 'همهٔ داستان‌ها'],
+  '🌱 Stufe 1': ['nivel 1', 'مرحلهٔ ۱'],
+  '🌿 Stufe 2': ['nivel 2', 'مرحلهٔ ۲'],
+  '🌳 Stufe 3': ['nivel 3', 'مرحلهٔ ۳'],
+  '🎓 = Geschichte mit Detektiv-Hilfe: Sie zeigt dir, wie man denkt.': ['🎓 = historia con ayuda de detective: te enseña cómo pensar.', '🎓 = داستان با کمک کارآگاه: نشانت می‌دهد چطور فکر کنی.'],
+  '◀ Zurück': ['volver', 'برگشت'],
+  'Weiter ▶': ['seguir', 'ادامه'],
+  '◀ Übersicht': ['al inicio', 'فهرست'],
+  '✅ Fertig gelesen – zu den Fragen!': ['Ya lo he leído – ¡a las preguntas!', 'خواندم – برو سراغ سؤال‌ها!'],
+  'Tipp: Lies die Geschichte langsam. Wer? Wo? Was passiert?': ['Consejo: lee la historia despacio. ¿Quién? ¿Dónde? ¿Qué pasa?', 'نکته: داستان را آرام بخوان. چه کسی؟ کجا؟ چه اتفاقی می‌افتد؟'],
+};
+function applyStatic() {
+  document.querySelectorAll('[data-t]').forEach(el => {
+    if (el.dataset.de === undefined) el.dataset.de = el.textContent;
+    const t = STATIC[el.dataset.de];
+    el.innerHTML = t ? T([el.dataset.de, t[0], t[1]]) : esc(el.dataset.de);
+  });
+  $('helpBtn').textContent = '🌐 ' + ({ '':'Deutsch', es:'Deutsch + Español', fa:'Deutsch + فارسی' })[help];
+}
+$('helpBtn').onclick = () => { help = help === '' ? 'es' : help === 'es' ? 'fa' : ''; save('lsHelp', help); applyStatic(); renderHome(); if (!$('lesson').hidden) renderLesson(); if (!$('story').hidden && Q) rerenderQuestion(); };
+
+// ---------- reading aloud (questions only: the story is Ahoora's to read) ----------
+let voiceOn = load('lsVoice', true);
+let deVoice = null;
+function pickVoice() { try { const v = speechSynthesis.getVoices(); deVoice = v.find(x => /^de[-_]DE/i.test(x.lang)) || v.find(x => /^de/i.test(x.lang)) || null; } catch (_) {} }
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (_) {}
+function speak(text) {
+  if (!voiceOn) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; if (deVoice) u.voice = deVoice; u.rate = .9; speechSynthesis.speak(u); } catch (_) {}
+}
+function voiceLabel() { $('voiceBtn').innerHTML = T(voiceOn ? ['🔊 Fragen vorlesen: an', 'leer preguntas en voz alta: sí', 'خواندن سؤال‌ها با صدا: روشن'] : ['🔇 Fragen vorlesen: aus', 'leer preguntas en voz alta: no', 'خواندن سؤال‌ها با صدا: خاموش']); }
+$('voiceBtn').onclick = () => { voiceOn = !voiceOn; save('lsVoice', voiceOn); voiceLabel(); };
+
+// ---------- question types: the four kinds of question and the trick for each ----------
+const TYPES = {
+  steht: { cls:'t-steht', name:['🔦 Steht im Text', 'está en el texto', 'در متن نوشته شده'],
+    tip:['🔦 Die Antwort steht wörtlich im Text. Such das Schlüsselwort aus der Frage im Text – die Antwort ist ganz in der Nähe!',
+         'La respuesta está escrita tal cual en el texto. Busca la palabra clave de la pregunta en el texto: la respuesta está muy cerca.',
+         'جواب دقیقاً در متن نوشته شده. کلمهٔ کلیدی سؤال را در متن پیدا کن – جواب همان نزدیکی است!'] },
+  such: { cls:'t-such', name:['🧩 Such & verbinde', 'busca y une', 'پیدا کن و وصل کن'],
+    tip:['🧩 Die Antwort steht an zwei Stellen. Lies mehrere Sätze und setz die Teile zusammen – wie ein Puzzle!',
+         'La respuesta está en dos sitios. Lee varias frases y junta las partes, ¡como un puzle!',
+         'جواب در دو جا آمده. چند جمله را بخوان و تکه‌ها را کنار هم بگذار – مثل پازل!'] },
+  kopf: { cls:'t-kopf', name:['💭 Denk nach', 'piensa', 'فکر کن'],
+    tip:['💭 Die Antwort steht nicht direkt da. Such Hinweise im Text und frag dich: Was bedeutet das? Wie fühlt sich die Figur? Warum macht sie das?',
+         'La respuesta no está escrita directamente. Busca pistas en el texto y pregúntate: ¿qué significa? ¿Cómo se siente el personaje? ¿Por qué lo hace?',
+         'جواب مستقیم نوشته نشده. در متن سرنخ پیدا کن و از خودت بپرس: یعنی چه؟ شخصیت چه حسی دارد؟ چرا این کار را می‌کند؟'] },
+  wort: { cls:'t-wort', name:['📚 Wort-Detektiv', 'detective de palabras', 'کارآگاه کلمه'],
+    tip:['📚 Kennst du das Wort nicht? Lies den Satz davor und danach. Welche Antwort passt, wenn du sie statt des Wortes einsetzt?',
+         '¿No conoces la palabra? Lee la frase de antes y la de después. ¿Qué respuesta encaja si la pones en lugar de la palabra?',
+         'این کلمه را نمی‌دانی؟ جملهٔ قبل و بعدش را بخوان. کدام جواب جور درمی‌آید اگر به جای آن کلمه بگذاری؟'] },
+};
+
+// ---------- the lessons: how to answer reading questions ----------
+const LESSONS = [
+  { title:['🕵️ Du bist jetzt Lese-Detektiv!', '¡Ahora eres detective de lectura!', 'تو حالا کارآگاه خواندن هستی!'],
+    html:() => '<p>' + T(['Ein Detektiv rät nicht. Ein Detektiv sucht Beweise. Genau so machst du es bei Lese-Fragen: Die Antwort ist fast immer im Text versteckt – du musst sie nur finden.',
+      'Un detective no adivina. Un detective busca pruebas. Así lo haces tú con las preguntas de lectura: la respuesta casi siempre está escondida en el texto, solo tienes que encontrarla.',
+      'کارآگاه حدس نمی‌زند. کارآگاه دنبال مدرک می‌گردد. تو هم در سؤال‌های خواندن همین کار را می‌کنی: جواب تقریباً همیشه در متن پنهان است – فقط باید پیدایش کنی.']) + '</p>'
+      + '<p>' + T(['Hier lernst du 5 Detektiv-Schritte. Danach knackst du jede Frage!', 'Aquí aprendes 5 pasos de detective. ¡Después resolverás cualquier pregunta!', 'اینجا ۵ قدم کارآگاهی یاد می‌گیری. بعد هر سؤالی را حل می‌کنی!']) + '</p>'
+      + '<ol class="steps">'
+      + '<li><b>1. 👀 ' + T(['Schauen', 'mirar', 'نگاه کن']) + '</b><br>' + T(['Lies die Überschrift. Was glaubst du, worum es geht?', 'Lee el título. ¿De qué crees que trata?', 'عنوان را بخوان. فکر می‌کنی دربارهٔ چیست؟']) + '</li>'
+      + '<li><b>2. 📖 ' + T(['Lesen', 'leer', 'بخوان']) + '</b><br>' + T(['Lies die ganze Geschichte langsam. Merk dir: Wer? Wo? Was passiert?', 'Lee toda la historia despacio. Fíjate: ¿quién? ¿dónde? ¿qué pasa?', 'کل داستان را آرام بخوان. یادت باشد: چه کسی؟ کجا؟ چه اتفاقی می‌افتد؟']) + '</li>'
+      + '<li><b>3. ❓ ' + T(['Frage knacken', 'entender la pregunta', 'سؤال را بفهم']) + '</b><br>' + T(['Lies die Frage genau. Was für ein Fragewort ist es? Was ist das Schlüsselwort?', 'Lee bien la pregunta. ¿Qué palabra interrogativa tiene? ¿Cuál es la palabra clave?', 'سؤال را دقیق بخوان. کلمهٔ پرسشی چیست؟ کلمهٔ کلیدی کدام است؟']) + '</li>'
+      + '<li><b>4. 🔍 ' + T(['Zurück in den Text', 'volver al texto', 'برگرد به متن']) + '</b><br>' + T(['Such das Schlüsselwort in der Geschichte. Lies den Satz und die Sätze drumherum. Suchen statt raten!', 'Busca la palabra clave en la historia. Lee esa frase y las de alrededor. ¡Buscar en vez de adivinar!', 'کلمهٔ کلیدی را در داستان پیدا کن. آن جمله و جمله‌های اطرافش را بخوان. گشتن به جای حدس زدن!']) + '</li>'
+      + '<li><b>5. ✅ ' + T(['Prüfen', 'comprobar', 'بررسی کن']) + '</b><br>' + T(['Passt deine Antwort zur Frage? Lies alle Antworten, bevor du tippst!', '¿Tu respuesta encaja con la pregunta? ¡Lee todas las respuestas antes de tocar!', 'آیا جوابت به سؤال می‌خورد؟ قبل از انتخاب همهٔ جواب‌ها را بخوان!']) + '</li></ol>' },
+
+  { title:['❓ Die Fragewörter', 'Las palabras interrogativas', 'کلمه‌های پرسشی'],
+    html:() => '<p>' + T(['Das Fragewort verrät dir, WAS du suchen musst:', 'La palabra interrogativa te dice QUÉ tienes que buscar:', 'کلمهٔ پرسشی به تو می‌گوید دنبال چه بگردی:']) + '</p><div class="wq">'
+      + [['Wer?', 'eine Person oder ein Tier', 'una persona o un animal', 'یک آدم یا یک حیوان'], ['Wo?', 'einen Ort', 'un lugar', 'یک جا'], ['Wann?', 'eine Zeit (Montag, abends …)', 'un momento (lunes, por la tarde…)', 'یک زمان (دوشنبه، شب…)'],
+         ['Was?', 'eine Sache oder eine Handlung', 'una cosa o una acción', 'یک چیز یا یک کار'], ['Warum?', 'einen Grund – oft mit „weil“', 'una razón, a menudo con «porque»', 'یک دلیل – معمولاً با «چون»'], ['Wie viele?', 'eine Zahl', 'un número', 'یک عدد'],
+         ['Wie?', 'die Art: schnell, traurig, mit dem Bus …', 'el modo: rápido, triste, en autobús…', 'چگونگی: تند، غمگین، با اتوبوس…'], ['Welche?', 'eine Auswahl: welches Tier, welche Farbe', 'una elección: qué animal, qué color', 'یک انتخاب: کدام حیوان، کدام رنگ'], ['Worüber? Wovor?', 'eine Sache: Worüber freut sich …? Wovor hat … Angst?', 'una cosa: ¿de qué se alegra…? ¿de qué tiene miedo…?', 'یک چیز: از چه خوشحال است؟ از چه می‌ترسد؟']]
+        .map(w => '<div><b>' + w[0] + '</b>' + T([w[1], w[2], w[3]]) + '</div>').join('') + '</div>'
+      + '<p><b>' + T(['Probier es:', '¡Pruébalo!', 'امتحان کن:']) + '</b> ' + T(['„Warum weint Lea?“ – Was suchst du?', '«¿Por qué llora Lea?» – ¿Qué buscas?', '«چرا لئا گریه می‌کند؟» – دنبال چه می‌گردی؟']) + '</p>'
+      + practiceChoice('p2', [['einen Grund (weil …)', 'una razón (porque…)', 'یک دلیل (چون…)'], ['einen Ort', 'un lugar', 'یک جا'], ['eine Zahl', 'un número', 'یک عدد']]) },
+
+  { title:['🔑 Das Schlüsselwort', 'La palabra clave', 'کلمهٔ کلیدی'],
+    html:() => '<p>' + T(['In jeder Frage steckt ein Schlüsselwort. Das ist das wichtigste Wort – mit ihm suchst du im Text.', 'En cada pregunta hay una palabra clave. Es la palabra más importante: con ella buscas en el texto.', 'در هر سؤال یک کلمهٔ کلیدی هست. مهم‌ترین کلمه است – با آن در متن می‌گردی.']) + '</p>'
+      + '<p>' + T(['Beispiel: „Was isst der Igel am liebsten?“ → Schlüsselwörter: Igel, am liebsten.', 'Ejemplo: «¿Qué es lo que más le gusta comer al erizo?» → palabras clave: erizo, lo que más le gusta.', 'مثال: «جوجه‌تیغی بیشتر از همه چه دوست دارد بخورد؟» ← کلمه‌های کلیدی: جوجه‌تیغی، بیشتر از همه.']) + '</p>'
+      + '<p><b>' + T(['Du bist dran! Tippe auf das Schlüsselwort:', '¡Te toca! Toca la palabra clave:', 'نوبت توست! روی کلمهٔ کلیدی بزن:']) + '</b></p>'
+      + '<p style="font-family:var(--read); font-size:21px; font-weight:700">' + T(['„Wo versteckt sich die Katze?“', '«¿Dónde se esconde el gato?»', '«گربه کجا قایم می‌شود؟»']) + '</p>'
+      + '<div class="words" id="kw">' + ['Wo', 'versteckt', 'sich', 'die', 'Katze?'].map((w, i) => '<button type="button" data-i="' + i + '">' + w + '</button>').join('') + '</div><div class="say" id="kwSay"></div>' },
+
+  { title:['🎯 Das Tu-Wort in der Frage', 'El verbo de la pregunta', 'فعل در سؤال'],
+    html:() => '<p>' + T(['Achtung, Falle! Lies auch das Tu-Wort (Verb) in der Frage ganz genau. Es sagt dir, WAS du suchen musst.', '¡Cuidado, trampa! Lee también muy bien el verbo de la pregunta. Te dice QUÉ tienes que buscar.', 'مواظب تله باش! فعل سؤال را هم دقیق بخوان. می‌گوید دنبال چه بگردی.']) + '</p>'
+      + '<div class="wq">' + [['beobachten', '= genau zuschauen, was jemand sieht', '= mirar con atención, lo que alguien ve', '= با دقت نگاه کردن، آنچه کسی می‌بیند'], ['sich wundern', '= überrascht sein, etwas komisch finden', '= sorprenderse, encontrar algo raro', '= تعجب کردن، چیزی را عجیب دیدن'],
+         ['entscheiden', '= sich festlegen, was man tut', '= decidir qué se hace', '= تصمیم گرفتن که چه کار کنند'], ['geschehen', '= passieren', '= pasar, ocurrir', '= اتفاق افتادن'],
+         ['berichten', '= erzählen, was passiert ist', '= contar lo que pasó', '= تعریف کردن چه شده'], ['bemerken', '= etwas merken', '= darse cuenta', '= متوجه شدن']]
+        .map(w => '<div><b>' + w[0] + '</b>' + T([w[1], w[2], w[3]]) + '</div>').join('') + '</div>'
+      + '<div class="mini">' + T(['Opa geht in den Garten. Durch sein Fernglas sieht er einen Fuchs. Danach trinkt er Tee.', 'El abuelo va al jardín. Con sus prismáticos ve un zorro. Después toma té.', 'پدربزرگ به باغ می‌رود. با دوربینش یک روباه می‌بیند. بعد چای می‌نوشد.']) + '</div>'
+      + '<p><b>' + T(['Was beobachtet Opa?', '¿Qué observa el abuelo?', 'پدربزرگ چه چیزی را تماشا می‌کند؟']) + '</b> ' + T(['Pass auf: Nicht was er TUT, sondern was er SIEHT!', 'Ojo: no lo que HACE, sino lo que VE.', 'دقت کن: نه کاری که می‌کند، بلکه چیزی که می‌بیند!']) + '</p>'
+      + practiceChoice('pv', [['Er sieht einen Fuchs.', 'Ve un zorro.', 'یک روباه می‌بیند.'], ['Er geht in den Garten.', 'Va al jardín.', 'به باغ می‌رود.'], ['Er trinkt Tee.', 'Toma té.', 'چای می‌نوشد.']]) },
+
+  { title:['🔍 Zurück in den Text – suchen statt raten!', 'Volver al texto: ¡buscar en vez de adivinar!', 'برگرد به متن – گشتن به جای حدس زدن!'],
+    html:() => '<p>' + T(['Jetzt suchst du das Schlüsselwort im Text. Lies die Geschichte und tippe auf den Satz, in dem die Antwort steht.', 'Ahora buscas la palabra clave en el texto. Lee la historia y toca la frase donde está la respuesta.', 'حالا کلمهٔ کلیدی را در متن پیدا کن. داستان را بخوان و روی جمله‌ای بزن که جواب در آن است.']) + '</p>'
+      + '<p style="font-family:var(--read); font-size:21px; font-weight:700">' + T(['Frage: „Wo versteckt sich die Katze?“', 'Pregunta: «¿Dónde se esconde el gato?»', 'سؤال: «گربه کجا قایم می‌شود؟»']) + '</p>'
+      + '<div class="mini" id="mini">' + ['Mimi ist eine freche Katze.', 'Am Morgen frisst sie ihr Futter.', 'Dann hört sie den Staubsauger.', 'Schnell versteckt sie sich unter dem Sofa.', 'Erst am Abend kommt sie wieder heraus.']
+        .map((s, i) => '<span class="sen tap" data-i="' + i + '">' + s + '</span> ').join('') + '</div><div class="say" id="miniSay"></div>' },
+
+  { title:['🪜 Die Fragen kommen der Reihe nach', 'Las preguntas van en orden', 'سؤال‌ها به ترتیب می‌آیند'],
+    html:() => '<p>' + T(['Ein geheimer Trick: Die Fragen gehen meistens der Reihe nach durch die Geschichte. Die erste Frage steht am Anfang, die letzte Frage am Ende.', 'Un truco secreto: las preguntas casi siempre siguen el orden de la historia. La primera está al principio y la última al final.', 'یک ترفند مخفی: سؤال‌ها معمولاً به ترتیب داستان می‌آیند. سؤال اول در اول داستان است و سؤال آخر در آخر آن.']) + '</p>'
+      + '<p>' + T(['Auf Papier: Unterstreiche die Antwort mit Buntstift und schreib a), b), c) daneben. So findest du die nächste Antwort schneller – sie kommt danach!', 'En papel: subraya la respuesta con un lápiz de color y escribe a), b), c) al lado. Así encuentras la siguiente más rápido: ¡viene después!', 'روی کاغذ: جواب را با مداد رنگی خط بکش و کنارش الف)، ب)، ج) بنویس. این‌طوری جواب بعدی را زودتر پیدا می‌کنی – بعد از آن می‌آید!']) + '</p>'
+      + '<p>' + T(['Bei „Was geschah dann?“ oder „Was geschah in den folgenden Tagen?“ erzählst du der Reihe nach: zuerst …, dann …, am Ende …', 'Con «¿Qué pasó después?» o «¿Qué pasó en los días siguientes?» cuentas en orden: primero…, luego…, al final…', 'در سؤال «بعد چه شد؟» یا «در روزهای بعد چه اتفاقی افتاد؟» به ترتیب تعریف می‌کنی: اول…، بعد…، آخر…']) + '</p>'
+      + '<p><b>' + T(['Bring die Geschichte in die richtige Reihenfolge! Tippe zuerst, was zuerst passiert:', '¡Pon la historia en orden! Toca primero lo que pasa primero:', 'داستان را مرتب کن! اول روی چیزی بزن که اول اتفاق می‌افتد:']) + '</b></p>'
+      + '<div class="mini">' + T(['Der Hund findet einen Knochen. Er gräbt ihn im Garten ein. Am nächsten Tag hat er vergessen, wo. Also gräbt er den ganzen Garten um!', 'El perro encuentra un hueso. Lo entierra en el jardín. Al día siguiente ha olvidado dónde. ¡Así que excava todo el jardín!', 'سگ یک استخوان پیدا می‌کند. آن را در باغ چال می‌کند. روز بعد یادش رفته کجا. پس کل باغ را می‌کَند!']) + '</div>'
+      + '<div class="tiles-built" id="built2"></div><div class="words" id="pool2" style="margin-top:8px"></div><div class="say" id="say2"></div>' },
+
+  { title:['🎨 Die 4 Fragen-Sorten', 'Los 4 tipos de pregunta', '۴ نوع سؤال'],
+    html:() => '<p>' + T(['Jede Frage in den Geschichten hat ein farbiges Schild. Es verrät dir, welcher Trick hilft:', 'Cada pregunta de las historias tiene una etiqueta de color. Te dice qué truco te ayuda:', 'هر سؤال در داستان‌ها یک برچسب رنگی دارد. می‌گوید کدام ترفند کمک می‌کند:']) + '</p>'
+      + Object.keys(TYPES).map(k => '<div class="tip" style="background:var(--soft)"><span class="type ' + TYPES[k].cls + '">' + esc(TYPES[k].name[0]) + '</span>' + (help ? trSpan(TYPES[k].name[help === 'es' ? 1 : 2]) : '') + '<div style="margin-top:6px">' + T(TYPES[k].tip) + '</div></div>').join('') },
+
+  { title:['💭 Zwischen den Zeilen lesen', 'Leer entre líneas', 'خواندن بین خطوط'],
+    html:() => '<p>' + T(['Manchmal steht die Antwort nicht direkt da. Dann sammelst du Hinweise – wie ein Detektiv!', 'A veces la respuesta no está escrita. Entonces reúnes pistas, ¡como un detective!', 'گاهی جواب مستقیم نوشته نشده. آن وقت سرنخ جمع می‌کنی – مثل کارآگاه!']) + '</p>'
+      + '<div class="mini">' + T(['Ben stampft mit dem Fuß auf. Sein Gesicht wird rot. Er knallt die Tür zu.', 'Ben da un pisotón. Se le pone la cara roja. Cierra la puerta de un portazo.', 'بن پایش را به زمین می‌کوبد. صورتش قرمز می‌شود. در را محکم می‌بندد.']) + '</div>'
+      + '<p><b>' + T(['Wie fühlt sich Ben?', '¿Cómo se siente Ben?', 'بن چه حسی دارد؟']) + '</b> ' + T(['Das Wort steht nicht im Text. Aber die Hinweise verraten es!', 'La palabra no está en el texto. ¡Pero las pistas lo dicen!', 'این کلمه در متن نیست. اما سرنخ‌ها لو می‌دهند!']) + '</p>'
+      + practiceChoice('p6', [['wütend', 'enfadado', 'عصبانی'], ['müde', 'cansado', 'خسته'], ['fröhlich', 'contento', 'شاد']]) },
+
+  { title:['✍️ Antworten im ganzen Satz', 'Responder con una frase completa', 'جواب با جملهٔ کامل'],
+    html:() => '<p>' + T(['In der Schule schreibst du Antworten oft auf. Der Trick: Nimm die Wörter aus der Frage und bau damit deinen Antwortsatz!', 'En el cole muchas veces escribes las respuestas. El truco: ¡usa las palabras de la pregunta para construir tu respuesta!', 'در مدرسه جواب‌ها را اغلب می‌نویسی. ترفند: کلمه‌های سؤال را بردار و با آن‌ها جملهٔ جوابت را بساز!']) + '</p>'
+      + '<p style="font-family:var(--read); font-size:20px">' + T(['Frage: „Wo schläft der Hund?“ ❌ „Korb.“ ✅ „Der Hund schläft im Korb.“', 'Pregunta: «¿Dónde duerme el perro?» ❌ «Cesta.» ✅ «El perro duerme en la cesta.»', 'سؤال: «سگ کجا می‌خوابد؟» ❌ «سبد.» ✅ «سگ در سبد می‌خوابد.»']) + '</p>'
+      + '<p><b>' + T(['Bau den Satz! Tippe die Wörter in der richtigen Reihenfolge:', '¡Construye la frase! Toca las palabras en el orden correcto:', 'جمله را بساز! کلمه‌ها را به ترتیب درست بزن:']) + '</b> ' + T(['Frage: „Was malt Mia?“ (Sie malt einen Drachen.)', 'Pregunta: «¿Qué pinta Mia?» (Pinta un dragón.)', 'سؤال: «میا چه می‌کشد؟» (یک اژدها می‌کشد.)']) + '</p>'
+      + '<div class="tiles-built" id="built"></div><div class="words" id="pool" style="margin-top:8px"></div><div class="say" id="buildSay"></div>'
+      + '<p style="margin-top:10px"><b>' + T(['Noch ein Trick: Aus „ich“ wird „er“ oder „sie“!', 'Otro truco: ¡«yo» se convierte en «él» o «ella»!', 'یک ترفند دیگر: «من» می‌شود «او»!']) + '</b> ' + T(['Wenn jemand im Text spricht („…“), schreibst du die Antwort nicht mit „ich“ oder „wir“.', 'Si alguien habla en el texto («…»), no escribes la respuesta con «yo» o «nosotros».', 'وقتی کسی در متن حرف می‌زند («…»)، جواب را با «من» یا «ما» نمی‌نویسی.']) + '</p>'
+      + '<div class="mini">' + T(['Der Zauberer sagt: „Ich kenne einen Trank, der unsichtbar macht.“', 'El mago dice: «Conozco una poción que hace invisible.»', 'جادوگر می‌گوید: «من معجونی می‌شناسم که آدم را نامرئی می‌کند.»']) + '</div>'
+      + '<p><b>' + T(['Welche Idee hat der Zauberer? Welcher Antwortsatz ist richtig?', '¿Qué idea tiene el mago? ¿Qué respuesta es correcta?', 'جادوگر چه فکری دارد؟ کدام جمله درست است؟']) + '</b></p>'
+      + practiceChoice('pich', [['Er kennt einen Trank, der unsichtbar macht.', 'Conoce una poción que hace invisible.', 'او معجونی می‌شناسد که نامرئی می‌کند.'], ['Ich kenne einen Trank, der unsichtbar macht.', 'Conozco una poción que hace invisible.', 'من معجونی می‌شناسم که نامرئی می‌کند.'], ['Trank.', 'Poción.', 'معجون.']]) },
+
+  { title:['🏅 Dein Detektiv-Ausweis', 'Tu carné de detective', 'کارت کارآگاهی تو'],
+    html:() => '<p style="font-size:60px; text-align:center; margin:0">🕵️🏅</p>'
+      + '<p>' + T(['Super! Du kennst jetzt alle Tricks. Merk dir den Detektiv-Plan:', '¡Genial! Ya conoces todos los trucos. Recuerda el plan del detective:', 'آفرین! حالا همهٔ ترفندها را بلدی. نقشهٔ کارآگاه را یادت باشد:']) + '</p>'
+      + '<p style="font-size:24px; font-weight:800; text-align:center">👀 → 📖 → ❓ → 🔍 → ✅</p>'
+      + '<p>' + T(['In manchen Geschichten hilft dir ein 🎓 Detektiv-Tipp. Er zeigt dir Schritt für Schritt, wie man denkt. Probier es zuerst selbst!', 'En algunas historias te ayuda una 🎓 pista de detective. Te enseña paso a paso cómo pensar. ¡Inténtalo tú primero!', 'در بعضی داستان‌ها یک 🎓 راهنمای کارآگاهی کمکت می‌کند. قدم به قدم نشانت می‌دهد چطور فکر کنی. اول خودت امتحان کن!']) + '</p>' },
+];
+function practiceChoice(id, opts) {   // first option is right; shown shuffled
+  const order = shuffle(opts.map((_, i) => i));
+  return '<div class="opts" id="' + id + '">' + order.map(i => '<button type="button" class="opt" data-ok="' + (i === 0) + '">' + T(opts[i]) + '</button>').join('') + '</div><div class="say" id="' + id + 'Say"></div>';
+}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+let lessonIdx = 0;
+let lessonsDone = load('lsLessons', false);
+function renderLesson() {
+  const L = LESSONS[lessonIdx];
+  $('lessonBody').innerHTML = '<h2>' + T(L.title) + '</h2>' + L.html();
+  $('dots').innerHTML = LESSONS.map((_, i) => '<i class="' + (i === lessonIdx ? 'on' : '') + '"></i>').join('');
+  $('lessonPrev').style.visibility = lessonIdx ? 'visible' : 'hidden';
+  $('lessonNext').innerHTML = lessonIdx === LESSONS.length - 1 ? T(['Los geht’s! 🚀', '¡Vamos!', 'بزن بریم!']) : T(['Weiter ▶', 'seguir', 'ادامه']);
+  // practice: multiple choice
+  document.querySelectorAll('#lessonBody .opts').forEach(box => box.addEventListener('click', e => {
+    const b = e.target.closest('.opt'); if (!b) return;
+    const ok = b.dataset.ok === 'true'; const say = $(box.id + 'Say');
+    b.classList.add(ok ? 'right' : 'wrong');
+    say.className = 'say ' + (ok ? 'ok' : 'no');
+    say.innerHTML = ok ? T(['Richtig! Super, Detektiv! 🎉', '¡Correcto! ¡Genial, detective!', 'درست است! آفرین کارآگاه!']) : T(['Hmm, noch mal überlegen!', 'Mmm, ¡piénsalo otra vez!', 'هوم، دوباره فکر کن!']);
+  }));
+  // practice: keyword
+  const kw = $('kw');
+  if (kw) kw.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const i = +b.dataset.i, ok = i === 4 || i === 1;
+    b.className = ok ? 'right' : 'wrong';
+    $('kwSay').className = 'say ' + (ok ? 'ok' : 'no');
+    $('kwSay').innerHTML = ok ? T(['Genau! Mit „Katze“ und „versteckt“ suchst du im Text. „Wo“ sagt dir: Du suchst einen Ort.', '¡Exacto! Con «gato» y «se esconde» buscas en el texto. «Dónde» te dice que buscas un lugar.', 'دقیقاً! با «گربه» و «قایم می‌شود» در متن می‌گردی. «کجا» می‌گوید دنبال یک جا هستی.'])
+      : i === 0 ? T(['„Wo“ ist das Fragewort. Es sagt dir: Such einen Ort. Welches Wort sagt dir, WEN es betrifft?', '«Dónde» es la palabra interrogativa: busca un lugar. ¿Qué palabra te dice de QUIÉN se trata?', '«کجا» کلمهٔ پرسشی است: دنبال یک جا بگرد. کدام کلمه می‌گوید دربارهٔ چه کسی است؟'])
+      : T(['Dieses kleine Wort hilft beim Suchen nicht. Such ein wichtigeres Wort!', 'Esta palabrita no ayuda a buscar. ¡Busca una palabra más importante!', 'این کلمهٔ کوچک در گشتن کمک نمی‌کند. کلمهٔ مهم‌تری پیدا کن!']);
+  };
+  // practice: find the sentence
+  const mini = $('mini');
+  if (mini) mini.onclick = e => {
+    const s = e.target.closest('.sen'); if (!s) return;
+    const ok = s.dataset.i === '3';
+    mini.querySelectorAll('.sen').forEach(x => x.classList.remove('hit'));
+    s.classList.add('hit');
+    $('miniSay').className = 'say ' + (ok ? 'ok' : 'no');
+    $('miniSay').innerHTML = ok ? T(['Treffer! Da steht „versteckt sie sich“. Die Antwort: unter dem Sofa. 🛋️', '¡Bingo! Ahí pone «se esconde». La respuesta: debajo del sofá.', 'پیدا کردی! آنجا نوشته «قایم می‌شود». جواب: زیر مبل.'])
+      : T(['In diesem Satz steht nichts vom Verstecken. Such das Wort „versteckt“!', 'En esta frase no se habla de esconderse. ¡Busca la palabra «versteckt» (se esconde)!', 'در این جمله چیزی از قایم شدن نیست. کلمهٔ «versteckt» (قایم می‌شود) را پیدا کن!']);
+  };
+  // practice: put events in order
+  const pool2 = $('pool2');
+  if (pool2) {
+    const ev = [['Er findet einen Knochen.', 'Encuentra un hueso.', 'استخوان پیدا می‌کند.'], ['Er gräbt ihn ein.', 'Lo entierra.', 'آن را چال می‌کند.'], ['Er vergisst, wo.', 'Olvida dónde.', 'یادش می‌رود کجا.'], ['Er gräbt den ganzen Garten um.', 'Excava todo el jardín.', 'کل باغ را می‌کَند.']];
+    let k = 0;
+    pool2.innerHTML = shuffle(ev.map((_, i) => i)).map(i => '<button type="button" data-i="' + i + '">' + T(ev[i]) + '</button>').join('');
+    pool2.onclick = e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (+b.dataset.i === k) {
+        k++; b.disabled = true; b.style.visibility = 'hidden';
+        $('built2').innerHTML = ev.slice(0, k).map((x, i) => '<span>' + ['1. Zuerst', '2. Dann', '3. Danach', '4. Am Ende'][i] + ': ' + esc(x[0]) + '</span>').join('');
+        if (k === ev.length) { $('say2').className = 'say ok'; $('say2').innerHTML = T(['Super! Zuerst, dann, danach, am Ende – so erzählt man der Reihe nach. 🪜', '¡Genial! Primero, luego, después, al final: así se cuenta en orden.', 'عالی! اول، بعد، سپس، آخر – این‌طوری به ترتیب تعریف می‌کنند.']); }
+      } else { b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 400); $('say2').className = 'say no'; $('say2').innerHTML = T(['Schau in den Text: Was passiert davor?', 'Mira el texto: ¿qué pasa antes?', 'به متن نگاه کن: قبلش چه اتفاقی می‌افتد؟']); }
+    };
+  }
+  // practice: build the answer sentence
+  const pool = $('pool');
+  if (pool) {
+    const goal = ['Mia', 'malt', 'einen', 'Drachen.'];
+    let got = [];
+    pool.innerHTML = shuffle(goal.slice()).map(w => '<button type="button">' + w + '</button>').join('');
+    pool.onclick = e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.textContent === goal[got.length]) {
+        got.push(b.textContent); b.disabled = true; b.style.visibility = 'hidden';
+        $('built').innerHTML = got.map(w => '<span>' + w + '</span>').join('');
+        if (got.length === goal.length) { $('buildSay').className = 'say ok'; $('buildSay').innerHTML = T(['Perfekt! Ein ganzer Satz mit den Wörtern aus der Frage. ✨', '¡Perfecto! Una frase completa con las palabras de la pregunta.', 'عالی! یک جملهٔ کامل با کلمه‌های سؤال.']); }
+      } else { b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 400); $('buildSay').className = 'say no'; $('buildSay').innerHTML = T(['Welches Wort kommt jetzt? Tipp: Wer macht etwas?', '¿Qué palabra va ahora? Pista: ¿quién hace algo?', 'حالا کدام کلمه می‌آید؟ نکته: چه کسی کاری می‌کند?']); }
+    };
+  }
+  window.scrollTo(0, 0);
+}
+$('lessonBtn').onclick = () => { lessonIdx = 0; show('lesson'); renderLesson(); };
+$('lessonPrev').onclick = () => { if (lessonIdx > 0) { lessonIdx--; renderLesson(); } };
+$('lessonNext').onclick = () => {
+  if (lessonIdx < LESSONS.length - 1) { lessonIdx++; renderLesson(); return; }
+  lessonsDone = true; save('lsLessons', true); confetti(); renderHome(); show('home');
+};
+$('lessonBack').onclick = () => { renderHome(); show('home'); };
+
+// ---------- home ----------
+const STORIES = window.STORIES || [];
+let done = load('lsDone', {});    // story number -> best stars
+let level = load('lsLevel', 1);
+function nextStory() { return STORIES.find(s => done[s.n] === undefined) || STORIES[0]; }
+function renderHome() {
+  const n = Object.keys(done).length, stars = Object.values(done).reduce((a, b) => a + b, 0);
+  $('sDone').textContent = n + '/' + STORIES.length; $('sStars').textContent = stars; $('sBadge').textContent = lessonsDone ? '🏅' : '–';
+  const nx = nextStory();
+  $('nextSub').innerHTML = nx ? esc('Nr. ' + nx.n + ' · ' + nx.e + ' ' + nx.t) : '';
+  [1, 2, 3].forEach(l => $('lv' + l).setAttribute('aria-pressed', String(level === l)));
+  $('tiles').innerHTML = STORIES.filter(s => s.l === level).map(s =>
+    '<button type="button" class="tile' + (done[s.n] !== undefined ? ' done' : '') + (s.g ? ' guided' : '') + '" data-n="' + s.n + '"><span class="no">' + s.n + '</span><span class="em">' + s.e + '</span><span class="nm">' + esc(s.t) + '</span>'
+    + '<span class="st">' + (done[s.n] !== undefined ? '⭐'.repeat(done[s.n]) + '☆'.repeat(s.q.length + (s.w ? 1 : 0) - done[s.n]) : '') + '</span></button>').join('');
+  voiceLabel();
+}
+[1, 2, 3].forEach(l => { $('lv' + l).onclick = () => { level = l; save('lsLevel', l); renderHome(); }; });
+$('tiles').onclick = e => { const t = e.target.closest('.tile'); if (t) openStory(+t.dataset.n); };
+$('nextBtn').onclick = () => { const s = nextStory(); if (s) openStory(s.n); };
+
+// ---------- a story ----------
+let ST = null, Q = null;   // current story, current question state
+function sentences(par) {   // split at . ! ? (also after a closing quote) followed by a space and a new sentence
+  const out = []; let cur = '';
+  for (let i = 0; i < par.length; i++) {
+    cur += par[i];
+    if (/[.!?…]/.test(par[i]) && !(par[i] === '.' && /\d/.test(par[i - 1] || ''))) {   // „1. April“ is not a sentence end
+      let j = i + 1;
+      while (j < par.length && /[“"”‘’»]/.test(par[j])) { cur += par[j]; j++; }
+      if (j >= par.length || (par[j] === ' ' && /[A-ZÄÖÜ„"»0-9–-]/.test(par[j + 1] || ''))) { out.push(cur.trim()); cur = ''; i = j - 1; }
+      else i = j - 1;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function openStory(n) {
+  ST = STORIES.find(s => s.n === n); if (!ST) return;
+  ST.stars = 0; ST.qi = -1;
+  $('stEm').textContent = ST.e; $('stTitle').textContent = ST.t;
+  $('stNo').innerHTML = esc('Nr. ' + ST.n + ' · ' + ['', '🌱 Stufe 1', '🌿 Stufe 2', '🌳 Stufe 3'][ST.l]) + (ST.g ? ' · 🎓 ' + esc('mit Detektiv-Hilfe') : '');
+  $('stText').innerHTML = ST.s.split(/\n+/).map(p => '<p>' + sentences(p).map(s => '<span class="sen">' + esc(s) + '</span>').join(' ') + '</p>').join('');
+  $('qArea').innerHTML = ''; $('readDone').hidden = false; Q = null;
+  $('storyStars').textContent = '⭐ 0';
+  show('story');
+}
+$('storyBack').onclick = () => { try { speechSynthesis.cancel(); } catch (_) {} renderHome(); show('home'); };
+$('readDone').onclick = () => { $('readDone').hidden = true; nextQ(); };
+function highlight(ev, scroll) {
+  const sens = [...$('stText').querySelectorAll('.sen')];
+  sens.forEach(s => s.classList.remove('hit'));
+  const parts = (Array.isArray(ev) ? ev : [ev]).filter(Boolean);
+  let first = null;
+  parts.forEach(p => sens.forEach(s => { if (s.textContent.includes(p)) { s.classList.add('hit'); first = first || s; } }));
+  if (scroll && first) first.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+function nextQ() {
+  // the finished question keeps its look, but gives up its ids for the next card
+  document.querySelectorAll('#qArea #tip, #qArea #fb, #qArea #how, #qArea #after').forEach(e => e.removeAttribute('id'));
+  ST.qi++;
+  if (ST.qi === ST.q.length && ST.w) return writeQ();
+  if (ST.qi >= ST.q.length) return finish();
+  const q = ST.q[ST.qi];   // [type, evidence, question, right, wrong, wrong, how?]
+  Q = { q, tries:0, done:false, order:shuffle([3, 4, 5]), howStep:0 };
+  const card = document.createElement('div');
+  card.className = 'card q-card'; card.id = 'q' + ST.qi;
+  $('qArea').appendChild(card);
+  rerenderQuestion();
+  card.scrollIntoView({ behavior:'smooth', block:'start' });
+  speak(q[2][0]);
+}
+function rerenderQuestion() {
+  if (!Q) return;
+  const q = Q.q, ty = TYPES[q[0]], card = $('q' + ST.qi);
+  card.innerHTML = '<div class="q-top"><span class="q-num">' + esc('Frage ' + (ST.qi + 1) + ' von ' + ST.q.length) + '</span><button type="button" class="type ' + ty.cls + '" data-act="tip">' + esc(ty.name[0]) + ' ❔</button>'
+    + '<span class="spacer"></span><button type="button" class="chip" data-act="say" aria-label="Frage vorlesen">🔊</button></div>'
+    + '<div class="q-text">' + T(q[2]) + '</div>'
+    + (q[6] ? '<button type="button" class="chip" data-act="how" style="background:#eef2ff; margin-bottom:8px">' + T(['🎓 So denkt ein Detektiv', 'así piensa un detective', 'کارآگاه این‌طور فکر می‌کند']) + '</button><div class="how" id="how"' + (Q.howStep ? '' : ' hidden') + '></div>' : '')
+    + '<div class="tip" id="tip" hidden></div>'
+    + '<div class="opts">' + Q.order.map(i => '<button type="button" class="opt" data-i="' + i + '">' + T(q[i]) + '</button>').join('') + '</div>'
+    + '<div class="feedback" id="fb"></div><div id="after"></div>';
+  if (Q.howStep) renderHow();
+  if (Q.done) markDone(card);
+}
+function renderHow() {
+  const steps = Q.q[6];   // [[de, es, fa], ...]
+  $('how').hidden = false;
+  $('how').innerHTML = steps.slice(0, Q.howStep).map(s => '<div>' + T(s) + '</div>').join('')
+    + (Q.howStep < steps.length ? '<button type="button" class="chip" data-act="how2">' + T(['Nächster Schritt ▶', 'siguiente paso', 'قدم بعدی']) + '</button>' : '');
+  if (Q.howStep >= steps.length) highlight(Q.q[1], false);
+}
+$('qArea').addEventListener('click', e => {
+  if (!Q) return;
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const a = act.dataset.act;
+    if (a === 'say') speak(Q.q[2][0]);
+    if (a === 'tip') { const t = $('tip'); t.hidden = !t.hidden; t.innerHTML = T(TYPES[Q.q[0]].tip); }
+    if (a === 'how' && !Q.howStep) { Q.howStep = 1; renderHow(); }
+    if (a === 'how2') { Q.howStep++; renderHow(); }
+    if (a === 'next') nextQ();
+    return;
+  }
+  const b = e.target.closest('.opt'); if (!b || Q.done || b.disabled) return;
+  const i = +b.dataset.i, card = $('q' + ST.qi);
+  Q.tries++;
+  if (i === 3) {
+    Q.done = true;
+    if (Q.tries === 1) { ST.stars++; $('storyStars').textContent = '⭐ ' + ST.stars; }
+    markDone(card);
+  } else {
+    b.classList.add('wrong'); b.disabled = true;
+    card.classList.add('shake'); setTimeout(() => card.classList.remove('shake'), 400);
+    $('fb').className = 'feedback no';
+    $('fb').innerHTML = T(['Noch nicht! 🔍 Schau im Text nach – die gelbe Stelle hilft dir.', '¡Todavía no! Mira en el texto: la parte amarilla te ayuda.', 'هنوز نه! در متن نگاه کن – قسمت زرد کمکت می‌کند.']);
+    const t = $('tip'); t.hidden = false; t.innerHTML = T(TYPES[Q.q[0]].tip);
+    highlight(Q.q[1], true);
+    const sens = [...$('stText').querySelectorAll('.sen')], hit = sens.findIndex(s => s.classList.contains('hit'));
+    if (hit >= 0) t.innerHTML += '<div style="margin-top:6px">' + T(hit < sens.length / 3 ? ['📍 Die Antwort steht am Anfang der Geschichte.', 'La respuesta está al principio de la historia.', 'جواب در اول داستان است.'] : hit < 2 * sens.length / 3 ? ['📍 Die Antwort steht in der Mitte der Geschichte.', 'La respuesta está en el medio de la historia.', 'جواب در وسط داستان است.'] : ['📍 Die Antwort steht am Ende der Geschichte.', 'La respuesta está al final de la historia.', 'جواب در آخر داستان است.']) + '</div>';
+  }
+});
+const PRAISE = [['Richtig! 🎉', '¡Correcto!', 'درست است!'], ['Super, Detektiv! 🕵️', '¡Genial, detective!', 'آفرین کارآگاه!'], ['Genau! ⭐', '¡Exacto!', 'دقیقاً!'], ['Klasse gelesen! 📖', '¡Muy bien leído!', 'عالی خواندی!'], ['Fall gelöst! 🔎', '¡Caso resuelto!', 'پرونده حل شد!']];
+function markDone(card) {
+  card.querySelectorAll('.opt').forEach(o => { o.disabled = true; if (o.dataset.i === '3') o.classList.add('right'); });
+  $('fb').className = 'feedback ok';
+  const p = PRAISE[(ST.qi + ST.n) % PRAISE.length];
+  $('fb').innerHTML = T(p) + '<div style="font-size:16px; font-weight:600; color:var(--muted)">' + T(['🔎 Beweis: die gelbe Stelle im Text.', 'Prueba: la parte amarilla del texto.', 'مدرک: قسمت زرد در متن.']) + '</div>';
+  highlight(Q.q[1], false);
+  $('after').innerHTML = '<button type="button" class="big green" data-act="next" style="margin-top:10px">' + (ST.qi < ST.q.length - 1 ? T(['Nächste Frage ▶', 'siguiente pregunta', 'سؤال بعدی']) : T(['Fertig! ⭐', '¡Terminado!', 'تمام!'])) + '</button>';
+}
+// ✍️ like the homework sheet: answer in a whole sentence on paper, then compare with the model answer
+function writeQ() {
+  const w = ST.w;   // [question, model answer, evidence]
+  Q = null;
+  const card = document.createElement('div');
+  card.className = 'card q-card'; card.id = 'wq';
+  card.innerHTML = '<div class="q-top"><span class="q-num">' + esc('Schreib-Frage') + '</span><span class="type" style="background:#ea580c">✍️ ' + esc('ganzer Satz') + '</span><span class="spacer"></span><button type="button" class="chip" id="wSay">🔊</button></div>'
+    + '<div class="q-text">' + T(w[0]) + '</div>'
+    + '<div class="tip">' + T(['Schreib die Antwort in dein Heft oder sag sie laut – in einem ganzen Satz! Nimm Wörter aus der Frage. Dann vergleiche.', 'Escribe la respuesta en tu cuaderno o dila en voz alta, ¡con una frase completa! Usa palabras de la pregunta. Luego compara.', 'جواب را در دفترت بنویس یا بلند بگو – با یک جملهٔ کامل! از کلمه‌های سؤال استفاده کن. بعد مقایسه کن.']) + '</div>'
+    + '<button type="button" class="big blue" id="wShow" style="margin-top:10px">' + T(['Fertig – Antwort vergleichen 👀', 'Listo – comparar respuesta', 'تمام – مقایسهٔ جواب']) + '</button><div id="wModel"></div>';
+  $('qArea').appendChild(card);
+  card.scrollIntoView({ behavior:'smooth', block:'start' });
+  speak(w[0][0]);
+  $('wSay').onclick = () => speak(w[0][0]);
+  $('wShow').onclick = () => {
+    $('wShow').hidden = true;
+    highlight(w[2], false);
+    $('wModel').innerHTML = '<div class="how" style="margin-top:10px"><div><b>' + T(['Musterantwort:', 'Respuesta modelo:', 'جواب نمونه:']) + '</b><br><span style="font-family:var(--read); font-size:21px">' + T(w[1]) + '</span></div>'
+      + '<div>' + T(['✔ Ganzer Satz mit Punkt?  ✔ Wörter aus der Frage benutzt?  ✔ „er/sie“ statt „ich“?  ✔ Steht es so im Text (gelb)?', '✔ ¿Frase completa con punto? ✔ ¿Usaste palabras de la pregunta? ✔ ¿«él/ella» en vez de «yo»? ✔ ¿Está así en el texto (amarillo)?', '✔ جملهٔ کامل با نقطه؟ ✔ از کلمه‌های سؤال استفاده کردی؟ ✔ «او» به جای «من»؟ ✔ در متن همین است (زرد)؟']) + '</div></div>'
+      + '<div class="row" style="margin-top:10px"><button type="button" class="big green" id="wYes" style="flex:1">' + T(['✓ Hatte ich richtig!', '¡Lo tenía bien!', 'درست نوشته بودم!']) + '</button><button type="button" class="big" id="wNo" style="flex:1; background:#a8a29e">' + T(['Fast – nächstes Mal!', 'Casi, ¡la próxima vez!', 'تقریباً – دفعهٔ بعد!']) + '</button></div>';
+    $('wYes').onclick = () => { ST.stars++; $('storyStars').textContent = '⭐ ' + ST.stars; ST.qi++; finish(); };
+    $('wNo').onclick = () => { ST.qi++; finish(); };
+    $('wModel').scrollIntoView({ behavior:'smooth', block:'center' });
+  };
+}
+function finish() {
+  const max = ST.q.length + (ST.w ? 1 : 0);
+  document.querySelectorAll('#wq button').forEach(b => { b.disabled = true; });
+  const old = done[ST.n];
+  done[ST.n] = Math.max(old || 0, ST.stars); save('lsDone', done);
+  const all = ST.stars === max, nx = STORIES.find(s => s.n === ST.n + 1);
+  const box = document.createElement('div'); box.className = 'card result';
+  box.innerHTML = '<div class="stars">' + '⭐'.repeat(ST.stars) + '☆'.repeat(max - ST.stars) + '</div>'
+    + '<h2>' + T(all ? ['Alle Fälle gelöst! Meister-Detektiv! 🏆', '¡Todos los casos resueltos! ¡Maestro detective!', 'همهٔ پرونده‌ها حل شد! استاد کارآگاه!'] : ST.stars >= max / 2 ? ['Toll gelesen! 💪', '¡Muy bien leído!', 'خیلی خوب خواندی!'] : ['Gut gemacht! Nächstes Mal schaust du noch öfter in den Text. 🔍', '¡Bien hecho! La próxima vez mira más en el texto.', 'آفرین! دفعهٔ بعد بیشتر به متن نگاه کن.']) + '</h2>'
+    + '<div class="row" style="margin-top:8px">' + (nx ? '<button type="button" class="big" id="goNext" style="flex:1">' + T(['Nächste Geschichte ▶', 'siguiente historia', 'داستان بعدی']) + '<small>' + esc(nx.e + ' ' + nx.t) + '</small></button>' : '')
+    + '<button type="button" class="big blue" id="goHome" style="flex:1">' + T(['Übersicht', 'al inicio', 'فهرست']) + '</button></div>';
+  $('qArea').appendChild(box);
+  box.scrollIntoView({ behavior:'smooth', block:'start' });
+  if (nx) $('goNext').onclick = () => openStory(nx.n);
+  $('goHome').onclick = () => { renderHome(); show('home'); };
+  Q = null;
+  if (all) confetti();
+}
+function confetti() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const pool = ['⭐', '🎉', '🔍', '📖', '🕵️', '✨'];
+  for (let i = 0; i < 30; i++) {
+    const d = document.createElement('div'); d.className = 'confetti'; d.textContent = pool[i % pool.length];
+    d.style.left = (Math.random() * 100) + 'vw'; d.style.animationDelay = (Math.random() * .8) + 's';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 4000);
+  }
+}
+function show(id) { ['home', 'lesson', 'story'].forEach(s => { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
+
+applyStatic();
+renderHome();
+</script>
+</body>
+</html>
