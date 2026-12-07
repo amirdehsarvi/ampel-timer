@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ila liest">
+<link rel="apple-touch-icon" href="lesen-ila-icon.png">
+<title>Ila liest!</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@700;800&display=swap">
+<style>
+/* Home (story tiles in two levels) -> Story: big text with coloured syllables, tap a word to hear it,
+   then three picture questions; a wrong answer lights up the sentence to read again. */
+:root{
+  --bg1:#eef9ff; --bg2:#d7f0ff; --ink:#1f2544; --muted:#5d6584; --card:#fff; --soft:#f1f5fb;
+  --s0:#1d4ed8; --s1:#dc2626; --good:#16a34a; --bad:#e11d48; --hit:#fff0a3; --accent:#f59e0b;
+  --font:'Baloo 2', ui-rounded, system-ui, sans-serif; --read:'Andika', system-ui, sans-serif;
+  color-scheme:light;
+}
+html{background:var(--bg2)}
+body{margin:0; min-height:100vh; background:linear-gradient(170deg,var(--bg1),var(--bg2)) fixed; background-color:var(--bg1); color:var(--ink); font-family:var(--font); -webkit-tap-highlight-color:transparent}
+.app{box-sizing:border-box; padding:12px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display:flex; justify-content:center}
+.screen{width:100%; max-width:700px; display:flex; flex-direction:column; gap:12px}
+.screen[hidden]{display:none}
+h1{margin:6px 0 0; text-align:center; font-size:clamp(38px,11vw,60px); line-height:1}
+.card{background:var(--card); border-radius:24px; padding:16px; box-shadow:0 4px 0 rgba(31,37,68,.08)}
+button{font:inherit; color:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
+.row{display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center}
+.chip{background:var(--card); border-radius:999px; padding:7px 14px 5px; font-weight:800; font-size:17px; box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.chip[aria-pressed=true]{background:#dbeafe}
+.big{width:100%; border-radius:22px; padding:14px 12px 10px; font-size:clamp(24px,6.5vw,32px); font-weight:800; color:#fff; background:var(--good); box-shadow:0 5px 0 rgba(0,0,0,.2); line-height:1.1}
+.big:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.big.orange{background:var(--accent)}
+.big.blue{background:#2563eb}
+.tr{display:block; font-family:var(--font); font-size:15px; font-weight:600; color:var(--muted); margin-top:4px; unicode-bidi:isolate}
+.tr[dir=rtl]{text-align:right}
+.stars{text-align:center; font-size:22px; font-weight:800}
+.levels{display:flex; gap:6px; background:var(--soft); border-radius:18px; padding:4px}
+.levels button{flex:1; border-radius:14px; padding:10px 4px 6px; font-size:22px; font-weight:800; color:var(--muted)}
+.levels button[aria-pressed=true]{background:var(--card); color:var(--ink); box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.tiles{display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:10px; margin-top:10px}
+.tile{background:var(--soft); border-radius:20px; padding:10px 4px 8px; text-align:center; position:relative}
+.tile .em{font-size:44px; display:block; line-height:1.1}
+.tile .no{position:absolute; top:6px; left:10px; font-size:14px; font-weight:800; color:var(--muted)}
+.tile .st{display:block; font-size:16px; min-height:1.2em; letter-spacing:-1px}
+.tile.done{background:#dcfce7}
+.howto{font-size:19px; line-height:1.35}
+.howto b{font-size:22px}
+/* reading text */
+.text{font-family:var(--read); font-size:clamp(30px,8.5vw,44px); line-height:1.55; letter-spacing:.02em; word-spacing:.18em}
+.line{display:flex; flex-wrap:wrap; align-items:baseline; gap:0 .3em; padding:4px 8px; border-radius:14px; margin:2px 0; transition:background .3s}
+.line.hit{background:var(--hit)}
+.line .say{font-size:22px; padding:0 4px; opacity:.6}
+.w{padding:0 2px; border-radius:8px}
+.w:active, .w.on{background:#e0e7ff}
+.syl .s0{color:var(--s0)} .syl .s1{color:var(--s1)}
+.qtext{font-family:var(--read); font-size:clamp(26px,7vw,36px); font-weight:700; line-height:1.3; display:flex; flex-wrap:wrap; gap:0 .3em; align-items:baseline}
+.opts{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:12px}
+.opt{background:var(--soft); border-radius:22px; padding:12px 8px 10px; border:4px solid transparent; box-shadow:0 4px 0 rgba(0,0,0,.07); display:flex; flex-direction:column; align-items:center; gap:4px}
+.opt .pic{font-size:54px; line-height:1}
+.opt .lab{font-family:var(--read); font-size:clamp(22px,6vw,28px); font-weight:700; line-height:1.15; text-align:center}
+.opt.right{border-color:var(--good); background:#dcfce7}
+.opt.wrong{border-color:var(--bad); background:#ffe4e6; opacity:.6}
+.fb{font-size:28px; font-weight:800; text-align:center; min-height:1.2em; margin-top:8px}
+.fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+.shake{animation:shake .35s} @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.pop{animation:pop .4s} @keyframes pop{50%{transform:scale(1.08)}}
+.head{display:flex; align-items:center; gap:10px}
+.head .em{font-size:56px; line-height:1}
+.head h2{margin:0; font-family:var(--read); font-size:clamp(28px,8vw,40px)}
+.confetti{position:fixed; top:-40px; font-size:30px; pointer-events:none; animation:fall 3s linear forwards; z-index:9}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion: reduce){.shake,.pop{animation:none}.confetti{display:none}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="screen" id="home">
+    <h1>🐣 Ila liest!</h1>
+    <div class="card stars" id="starsLine">⭐ 0</div>
+    <button type="button" class="big orange" id="nextBtn">▶ Lesen!<span class="tr" id="nextSub" style="color:#fff"></span></button>
+    <div class="card">
+      <div class="levels">
+        <button type="button" id="lv1">🐣 Stufe 1</button>
+        <button type="button" id="lv2">🐥 Stufe 2</button>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <div class="card howto" id="howto"></div>
+    <div class="row">
+      <button type="button" class="chip" id="sylBtn">🌈 Silben bunt</button>
+      <button type="button" class="chip" id="helpBtn">🌐 Deutsch</button>
+    </div>
+  </section>
+
+  <section class="screen" id="story" hidden>
+    <div class="row" style="justify-content:space-between">
+      <button type="button" class="chip" id="back">◀ Zurück</button>
+      <span class="chip" id="stStars">⭐ 0</span>
+    </div>
+    <div class="card"><div class="head"><span class="em" id="stEm"></span><h2 id="stTitle"></h2></div></div>
+    <div class="card text" id="stText"></div>
+    <div id="stHelp"></div>
+    <button type="button" class="big" id="readDone">✅ Fertig gelesen!</button>
+    <div id="qArea"></div>
+  </section>
+</main>
+
+<script>
+// Ila liest: each story = n, l (1 or 2), e emoji, t title (· marks syllables), s sentences, es / fa helper translations,
+// q = [sentence index with the answer, question de, es, fa, right option, other options...], option = [emoji, de, es, fa]
+const ILA = [
+{n:1, l:1, e:'🐶', t:'Bel·lo',
+ s:['Das ist Bel·lo.','Bel·lo ist ein Hund.','Bel·lo mag Kno·chen.'],
+ es:'Este es Bello. Bello es un perro. A Bello le gustan los huesos.', fa:'این بلو است. بلو یک سگ است. بلو استخوان دوست دارد.',
+ q:[[1,'Wer ist Bel·lo?','¿Quién es Bello?','بلو کیست؟',['🐶','ein Hund','un perro','یک سگ'],['🐱','ei·ne Kat·ze','un gato','یک گربه']],
+    [2,'Was mag Bel·lo?','¿Qué le gusta a Bello?','بلو چه دوست دارد؟',['🦴','Kno·chen','huesos','استخوان'],['🍌','Ba·na·nen','plátanos','موز']],
+    [1,'Ist Bel·lo ei·ne Kat·ze?','¿Bello es un gato?','آیا بلو گربه است؟',['👎','nein','no','نه'],['👍','ja','sí','بله']]]},
+{n:2, l:1, e:'🐱', t:'Mi·mi',
+ s:['Mi·mi ist ei·ne Kat·ze.','Mi·mi ist weiß.','Mi·mi schläft im Korb.'],
+ es:'Mimi es una gata. Mimi es blanca. Mimi duerme en la cesta.', fa:'میمی یک گربه است. میمی سفید است. میمی در سبد می‌خوابد.',
+ q:[[1,'Wie ist Mi·mi?','¿Cómo es Mimi?','میمی چه رنگی است؟',['⚪','weiß','blanca','سفید'],['⚫','schwarz','negra','سیاه']],
+    [2,'Wo schläft Mi·mi?','¿Dónde duerme Mimi?','میمی کجا می‌خوابد؟',['🧺','im Korb','en la cesta','در سبد'],['🛏️','im Bett','en la cama','در تخت']],
+    [0,'Ist Mi·mi ein Hund?','¿Mimi es un perro?','آیا میمی سگ است؟',['👎','nein','no','نه'],['👍','ja','sí','بله']]]},
+{n:3, l:1, e:'⚽', t:'I·la und der Ball',
+ s:['I·la hat ei·nen Ball.','Der Ball ist rot.','I·la schießt ein Tor!'],
+ es:'Ila tiene un balón. El balón es rojo. ¡Ila mete un gol!', fa:'ایلا یک توپ دارد. توپ قرمز است. ایلا گل می‌زند!',
+ q:[[0,'Was hat I·la?','¿Qué tiene Ila?','ایلا چه دارد؟',['⚽','ei·nen Ball','un balón','یک توپ'],['🚲','ein Rad','una bici','یک دوچرخه']],
+    [1,'Wie ist der Ball?','¿De qué color es el balón?','توپ چه رنگی است؟',['🔴','rot','rojo','قرمز'],['🔵','blau','azul','آبی']],
+    [2,'Was macht I·la?','¿Qué hace Ila?','ایلا چه می‌کند؟',['🥅','ein Tor','un gol','گل می‌زند'],['😴','schla·fen','dormir','می‌خوابد']]]},
+{n:4, l:1, e:'🍏', t:'Der Ap·fel',
+ s:['Ma·ma hat ei·nen Ap·fel.','Der Ap·fel ist grün.','A·ra isst den Ap·fel.'],
+ es:'Mamá tiene una manzana. La manzana es verde. Ara se come la manzana.', fa:'مامان یک سیب دارد. سیب سبز است. آرا سیب را می‌خورد.',
+ q:[[0,'Wer hat den Ap·fel?','¿Quién tiene la manzana?','سیب دست کیست؟',['👩','Ma·ma','mamá','مامان'],['👨','Pa·pa','papá','بابا']],
+    [1,'Wie ist der Ap·fel?','¿De qué color es la manzana?','سیب چه رنگی است؟',['🟢','grün','verde','سبز'],['🟡','gelb','amarilla','زرد']],
+    [2,'Wer isst den Ap·fel?','¿Quién se come la manzana?','چه کسی سیب را می‌خورد؟',['👧','A·ra','Ara','آرا'],['🐶','Bel·lo','Bello','بلو']]]},
+{n:5, l:1, e:'🐟', t:'Der Fisch',
+ s:['Im See ist ein Fisch.','Der Fisch ist klein.','Er schwimmt ganz schnell.'],
+ es:'En el lago hay un pez. El pez es pequeño. Nada muy rápido.', fa:'در دریاچه یک ماهی هست. ماهی کوچک است. خیلی تند شنا می‌کند.',
+ q:[[0,'Wo ist der Fisch?','¿Dónde está el pez?','ماهی کجاست؟',['🏞️','im See','en el lago','در دریاچه'],['🛁','in der Wan·ne','en la bañera','در وان']],
+    [1,'Ist der Fisch groß?','¿El pez es grande?','آیا ماهی بزرگ است؟',['👎','nein','no','نه'],['👍','ja','sí','بله']],
+    [2,'Was macht der Fisch?','¿Qué hace el pez?','ماهی چه می‌کند؟',['🏊','er schwimmt','nada','شنا می‌کند'],['🦘','er hüpft','salta','می‌پرد']]]},
+{n:6, l:1, e:'⛄', t:'Der Schnee·mann',
+ s:['Es schneit.','A·hoo·ra baut ei·nen Schnee·mann.','Die Na·se ist ei·ne Mö·hre.'],
+ es:'Está nevando. Ahoora hace un muñeco de nieve. La nariz es una zanahoria.', fa:'برف می‌بارد. اهورا یک آدم‌برفی می‌سازد. دماغش یک هویج است.',
+ q:[[1,'Was baut A·hoo·ra?','¿Qué hace Ahoora?','اهورا چه می‌سازد؟',['⛄','ei·nen Schnee·mann','un muñeco de nieve','آدم‌برفی'],['🏰','ei·ne Burg','un castillo','قلعه']],
+    [2,'Was ist die Na·se?','¿Qué es la nariz?','دماغش چیست؟',['🥕','ei·ne Mö·hre','una zanahoria','هویج'],['🍌','ei·ne Ba·na·ne','un plátano','موز']],
+    [0,'Reg·net es?','¿Está lloviendo?','آیا باران می‌آید؟',['👎','nein, es schneit','no, nieva','نه، برف می‌آید'],['👍','ja','sí','بله']]]},
+{n:7, l:1, e:'🐸', t:'Der Frosch',
+ s:['Der Frosch sitzt auf ei·nem Stein.','Er macht: Quak, quak!','Dann springt er ins Was·ser.'],
+ es:'La rana está sentada en una piedra. Hace: ¡cua, cua! Luego salta al agua.', fa:'قورباغه روی یک سنگ نشسته. می‌گوید: قور، قور! بعد در آب می‌پرد.',
+ q:[[0,'Wo sitzt der Frosch?','¿Dónde está la rana?','قورباغه کجا نشسته؟',['🪨','auf ei·nem Stein','en una piedra','روی سنگ'],['🌳','auf ei·nem Baum','en un árbol','روی درخت']],
+    [1,'Was sagt der Frosch?','¿Qué dice la rana?','قورباغه چه می‌گوید؟',['🐸','Quak, quak!','¡Cua, cua!','قور، قور!'],['🐮','Muh, muh!','¡Muu, muu!','ما، ما!']],
+    [2,'Wo·hin springt er?','¿Adónde salta?','کجا می‌پرد؟',['💧','ins Was·ser','al agua','در آب'],['🏠','ins Haus','a la casa','در خانه']]]},
+{n:8, l:1, e:'🎂', t:'Tims Ge·burts·tag',
+ s:['Heu·te hat Tim Ge·burts·tag.','Tim ist sie·ben.','Es gibt Scho·ko·ku·chen.'],
+ es:'Hoy es el cumpleaños de Tim. Tim tiene siete años. Hay pastel de chocolate.', fa:'امروز تولد تیم است. تیم هفت ساله است. کیک شکلاتی هست.',
+ q:[[0,'Wer hat Ge·burts·tag?','¿Quién cumple años?','تولد کیست؟',['👦','Tim','Tim','تیم'],['👵','O·ma','la abuela','مادربزرگ']],
+    [1,'Wie alt ist Tim?','¿Cuántos años tiene Tim?','تیم چند ساله است؟',['7️⃣','sie·ben','siete','هفت'],['5️⃣','fünf','cinco','پنج']],
+    [2,'Was gibt es?','¿Qué hay?','چه چیزی هست؟',['🍫','Scho·ko·ku·chen','pastel de chocolate','کیک شکلاتی'],['🍕','Piz·za','pizza','پیتزا']]]},
+{n:9, l:1, e:'☂️', t:'Der gel·be Schirm',
+ s:['Es reg·net.','I·la hat ei·nen Schirm.','Der Schirm ist gelb.'],
+ es:'Está lloviendo. Ila tiene un paraguas. El paraguas es amarillo.', fa:'باران می‌آید. ایلا یک چتر دارد. چتر زرد است.',
+ q:[[0,'Wie ist das Wet·ter?','¿Qué tiempo hace?','هوا چطور است؟',['🌧️','es reg·net','llueve','باران می‌آید'],['☀️','die Son·ne scheint','hace sol','آفتابی است']],
+    [1,'Was hat I·la?','¿Qué tiene Ila?','ایلا چه دارد؟',['☂️','ei·nen Schirm','un paraguas','یک چتر'],['🧢','ei·ne Müt·ze','una gorra','یک کلاه']],
+    [2,'Wie ist der Schirm?','¿De qué color es el paraguas?','چتر چه رنگی است؟',['🟡','gelb','amarillo','زرد'],['🟢','grün','verde','سبز']]]},
+{n:10, l:1, e:'🐮', t:'Die Kuh',
+ s:['Auf der Wie·se steht ei·ne Kuh.','Die Kuh frisst Gras.','Sie macht: Muh!'],
+ es:'En el prado hay una vaca. La vaca come hierba. Hace: ¡muu!', fa:'در چمنزار یک گاو ایستاده. گاو علف می‌خورد. می‌گوید: ما!',
+ q:[[0,'Wo steht die Kuh?','¿Dónde está la vaca?','گاو کجا ایستاده؟',['🌱','auf der Wie·se','en el prado','در چمنزار'],['🏠','im Haus','en la casa','در خانه']],
+    [1,'Was frisst die Kuh?','¿Qué come la vaca?','گاو چه می‌خورد؟',['🌿','Gras','hierba','علف'],['🍰','Ku·chen','pastel','کیک']],
+    [2,'Was sagt die Kuh?','¿Qué dice la vaca?','گاو چه می‌گوید؟',['🐮','Muh!','¡Muu!','ما!'],['🐶','Wau!','¡Guau!','واق!']]]},
+{n:11, l:1, e:'🚒', t:'Die Feu·er·wehr',
+ s:['Das Feu·er·wehr·au·to ist rot.','Es ist sehr laut.','Ta·tü, ta·ta!'],
+ es:'El camión de bomberos es rojo. Hace mucho ruido. ¡Nino, nino!', fa:'ماشین آتش‌نشانی قرمز است. خیلی پرسروصداست. دینگ دانگ!',
+ q:[[0,'Wie ist das Au·to?','¿De qué color es el camión?','ماشین چه رنگی است؟',['🔴','rot','rojo','قرمز'],['⚫','schwarz','negro','سیاه']],
+    [1,'Ist es lei·se?','¿Es silencioso?','آیا بی‌صداست؟',['👎','nein, laut','no, ruidoso','نه، پرسروصدا'],['👍','ja','sí','بله']],
+    [2,'Was macht das Au·to?','¿Qué hace el camión?','ماشین چه صدایی می‌دهد؟',['🚨','Ta·tü, ta·ta!','¡Nino, nino!','دینگ دانگ!'],['🎵','La, la, la!','¡La, la, la!','لا، لا، لا!']]]},
+{n:12, l:1, e:'🧸', t:'Brum·mi',
+ s:['A·ra hat ei·nen Ted·dy.','Er heißt Brum·mi.','A·ra schläft mit Brum·mi.'],
+ es:'Ara tiene un osito. Se llama Brummi. Ara duerme con Brummi.', fa:'آرا یک خرس عروسکی دارد. اسمش برومی است. آرا با برومی می‌خوابد.',
+ q:[[0,'Was hat A·ra?','¿Qué tiene Ara?','آرا چه دارد؟',['🧸','ei·nen Ted·dy','un osito','یک خرس عروسکی'],['🚗','ein Au·to','un coche','یک ماشین']],
+    [1,'Wie heißt der Ted·dy?','¿Cómo se llama el osito?','اسم خرس عروسکی چیست؟',['🧸','Brum·mi','Brummi','برومی'],['🐶','Bel·lo','Bello','بلو']],
+    [2,'Mit wem schläft A·ra?','¿Con quién duerme Ara?','آرا با چه کسی می‌خوابد؟',['🧸','mit Brum·mi','con Brummi','با برومی'],['🐱','mit Mi·mi','con Mimi','با میمی']]]},
+{n:13, l:1, e:'🍦', t:'Eis!',
+ s:['Pa·pa kauft Eis.','I·la will Scho·ko·la·de.','A·hoo·ra will Erd·bee·re.'],
+ es:'Papá compra helado. Ila quiere de chocolate. Ahoora quiere de fresa.', fa:'بابا بستنی می‌خرد. ایلا شکلاتی می‌خواهد. اهورا توت‌فرنگی می‌خواهد.',
+ q:[[0,'Wer kauft Eis?','¿Quién compra helado?','چه کسی بستنی می‌خرد؟',['👨','Pa·pa','papá','بابا'],['👩','Ma·ma','mamá','مامان']],
+    [1,'Was will I·la?','¿Qué quiere Ila?','ایلا چه می‌خواهد؟',['🍫','Scho·ko·la·de','chocolate','شکلاتی'],['🍓','Erd·bee·re','fresa','توت‌فرنگی']],
+    [2,'Was will A·hoo·ra?','¿Qué quiere Ahoora?','اهورا چه می‌خواهد؟',['🍓','Erd·bee·re','fresa','توت‌فرنگی'],['🍋','Zi·tro·ne','limón','لیمو']]]},
+{n:14, l:1, e:'🌙', t:'Gu·te Nacht',
+ s:['Es ist Nacht.','Der Mond ist am Him·mel.','I·la ist mü·de und geht ins Bett.'],
+ es:'Es de noche. La luna está en el cielo. Ila está cansado y se va a la cama.', fa:'شب است. ماه در آسمان است. ایلا خسته است و به رختخواب می‌رود.',
+ q:[[0,'Ist es Tag?','¿Es de día?','آیا روز است؟',['👎','nein, Nacht','no, es de noche','نه، شب است'],['👍','ja','sí','بله']],
+    [1,'Was ist am Him·mel?','¿Qué hay en el cielo?','در آسمان چه هست؟',['🌙','der Mond','la luna','ماه'],['☀️','die Son·ne','el sol','خورشید']],
+    [2,'Wie ist I·la?','¿Cómo está Ila?','ایلا چه حالی دارد؟',['😴','mü·de','cansado','خسته'],['😡','wü·tend','enfadado','عصبانی']]]},
+{n:15, l:1, e:'🐞', t:'Der Kä·fer',
+ s:['Ein Kä·fer krab·belt auf mei·ner Hand.','Er ist rot mit schwar·zen Punk·ten.','Dann fliegt er weg.'],
+ es:'Una mariquita camina por mi mano. Es roja con puntos negros. Luego se va volando.', fa:'یک کفشدوزک روی دستم راه می‌رود. قرمز است با خال‌های سیاه. بعد پرواز می‌کند.',
+ q:[[0,'Wo krab·belt der Kä·fer?','¿Por dónde camina el bicho?','حشره کجا راه می‌رود؟',['✋','auf der Hand','en la mano','روی دست'],['🦶','auf dem Fuß','en el pie','روی پا']],
+    [1,'Wie sieht er aus?','¿Cómo es?','چه شکلی است؟',['🐞','rot mit Punk·ten','rojo con puntos','قرمز با خال'],['🟦','blau mit Strei·fen','azul con rayas','آبی با راه‌راه']],
+    [2,'Was macht er dann?','¿Qué hace luego?','بعد چه می‌کند؟',['🪽','er fliegt weg','se va volando','پرواز می‌کند'],['😴','er schläft','duerme','می‌خوابد']]]},
+
+{n:16, l:2, e:'🐷', t:'Das Schwein im Bad',
+ s:['Ein Schwein will ba·den.','Es springt in die Ba·de·wan·ne.','Jetzt ist das gan·ze Bad nass.','Das Schwein ist froh.','A·ber Ma·ma ist nicht froh!'],
+ es:'Un cerdo quiere bañarse. Salta a la bañera. Ahora todo el baño está mojado. El cerdo está contento. ¡Pero mamá no!', fa:'یک خوک می‌خواهد حمام کند. در وان می‌پرد. حالا کل حمام خیس است. خوک خوشحال است. اما مامان خوشحال نیست!',
+ q:[[0,'Was will das Schwein?','¿Qué quiere el cerdo?','خوک چه می‌خواهد؟',['🛁','ba·den','bañarse','حمام کند'],['🍽️','es·sen','comer','غذا بخورد'],['⚽','spie·len','jugar','بازی کند']],
+    [1,'Wo·hin springt es?','¿Adónde salta?','کجا می‌پرد؟',['🛁','in die Ba·de·wan·ne','a la bañera','در وان'],['🏞️','in den See','al lago','در دریاچه'],['🛏️','ins Bett','a la cama','روی تخت']],
+    [4,'Wer ist nicht froh?','¿Quién no está contento?','چه کسی خوشحال نیست؟',['👩','Ma·ma','mamá','مامان'],['🐷','das Schwein','el cerdo','خوک'],['👨','Pa·pa','papá','بابا']]]},
+{n:17, l:2, e:'🦁', t:'Le·o, der Lö·we',
+ s:['Le·o ist ein Lö·we.','Er hat ei·ne gro·ße Mäh·ne.','Al·le Tie·re ha·ben Angst vor Le·o.','A·ber Le·o hat Angst vor ei·ner Maus!'],
+ es:'Leo es un león. Tiene una melena grande. Todos los animales le tienen miedo a Leo. ¡Pero Leo le tiene miedo a un ratón!', fa:'لئو یک شیر است. یال بزرگی دارد. همهٔ حیوان‌ها از لئو می‌ترسند. اما لئو از یک موش می‌ترسد!',
+ q:[[0,'Wer ist Le·o?','¿Quién es Leo?','لئو کیست؟',['🦁','ein Lö·we','un león','یک شیر'],['🐯','ein Ti·ger','un tigre','یک ببر'],['🐶','ein Hund','un perro','یک سگ']],
+    [1,'Was hat Le·o?','¿Qué tiene Leo?','لئو چه دارد؟',['🦁','ei·ne Mäh·ne','una melena','یال'],['🦒','ei·nen lan·gen Hals','un cuello largo','گردن دراز'],['🐘','ei·nen Rüs·sel','una trompa','خرطوم']],
+    [3,'Wo·vor hat Le·o Angst?','¿De qué tiene miedo Leo?','لئو از چه می‌ترسد؟',['🐭','vor ei·ner Maus','de un ratón','از یک موش'],['🐘','vor ei·nem E·le·fan·ten','de un elefante','از یک فیل'],['🐦','vor ei·nem Vo·gel','de un pájaro','از یک پرنده']]]},
+{n:18, l:2, e:'🚀', t:'I·las Ra·ke·te',
+ s:['I·la baut ei·ne Ra·ke·te aus ei·nem Kar·ton.','Die Ra·ke·te ist sil·bern.','I·la setzt sich hi·nein.','Drei, zwei, eins – los!','Jetzt fliegt I·la zum Mond.'],
+ es:'Ila construye un cohete con una caja de cartón. El cohete es plateado. Ila se sienta dentro. ¡Tres, dos, uno, ya! Ahora Ila vuela a la luna.', fa:'ایلا از یک جعبهٔ مقوایی موشک می‌سازد. موشک نقره‌ای است. ایلا داخلش می‌نشیند. سه، دو، یک – برو! حالا ایلا به ماه پرواز می‌کند.',
+ q:[[0,'Wo·raus baut I·la die Ra·ke·te?','¿Con qué hace Ila el cohete?','ایلا موشک را از چه می‌سازد؟',['📦','aus ei·nem Kar·ton','de una caja','از جعبهٔ مقوایی'],['🪵','aus Holz','de madera','از چوب'],['🧱','aus Le·go','de Lego','از لگو']],
+    [1,'Wel·che Far·be hat sie?','¿De qué color es?','چه رنگی است؟',['⚪','sil·bern','plateado','نقره‌ای'],['🔴','rot','rojo','قرمز'],['🟢','grün','verde','سبز']],
+    [4,'Wo·hin fliegt I·la?','¿Adónde vuela Ila?','ایلا کجا پرواز می‌کند؟',['🌙','zum Mond','a la luna','به ماه'],['☀️','zur Son·ne','al sol','به خورشید'],['🏫','zur Schu·le','al colegio','به مدرسه']]]},
+{n:19, l:2, e:'🐌', t:'Lot·ta, die Schne·cke',
+ s:['Die Schne·cke heißt Lot·ta.','Lot·ta ist sehr lang·sam.','Sie will zum Sa·lat.','Sie braucht ei·nen gan·zen Tag.','Dann isst sie ein klei·nes Blatt.'],
+ es:'El caracol se llama Lotta. Lotta es muy lenta. Quiere ir a la lechuga. Tarda un día entero. Luego se come una hojita.', fa:'اسم حلزون لوتاست. لوتا خیلی کُند است. می‌خواهد به کاهو برسد. یک روز کامل طول می‌کشد. بعد یک برگ کوچک می‌خورد.',
+ q:[[1,'Wie ist Lot·ta?','¿Cómo es Lotta?','لوتا چگونه است؟',['🐢','lang·sam','lenta','کُند'],['🐇','schnell','rápida','تند'],['🦒','groß','grande','بزرگ']],
+    [2,'Wo·hin will sie?','¿Adónde quiere ir?','کجا می‌خواهد برود؟',['🥬','zum Sa·lat','a la lechuga','به کاهو'],['🍓','zur Erd·bee·re','a la fresa','به توت‌فرنگی'],['🏠','nach Hau·se','a casa','به خانه']],
+    [3,'Wie lan·ge braucht sie?','¿Cuánto tarda?','چقدر طول می‌کشد؟',['📅','ei·nen gan·zen Tag','un día entero','یک روز کامل'],['⏱️','ei·ne Mi·nu·te','un minuto','یک دقیقه'],['🗓️','ein Jahr','un año','یک سال']]]},
+{n:20, l:2, e:'🎈', t:'Der blau·e Bal·lon',
+ s:['A·ra hat ei·nen blau·en Bal·lon.','Der Wind ist stark.','Der Bal·lon fliegt weg!','A·ra weint.','A·hoo·ra kauft ihr ei·nen neu·en Bal·lon.'],
+ es:'Ara tiene un globo azul. El viento es fuerte. ¡El globo se va volando! Ara llora. Ahoora le compra un globo nuevo.', fa:'آرا یک بادکنک آبی دارد. باد شدید است. بادکنک پرواز می‌کند! آرا گریه می‌کند. اهورا برایش یک بادکنک نو می‌خرد.',
+ q:[[0,'Wel·che Far·be hat der Bal·lon?','¿De qué color es el globo?','بادکنک چه رنگی است؟',['🔵','blau','azul','آبی'],['🔴','rot','rojo','قرمز'],['🟡','gelb','amarillo','زرد']],
+    [3,'Was macht A·ra?','¿Qué hace Ara?','آرا چه می‌کند؟',['😢','sie weint','llora','گریه می‌کند'],['😂','sie lacht','se ríe','می‌خندد'],['😴','sie schläft','duerme','می‌خوابد']],
+    [4,'Wer kauft ei·nen neu·en Bal·lon?','¿Quién compra un globo nuevo?','چه کسی بادکنک نو می‌خرد؟',['👦','A·hoo·ra','Ahoora','اهورا'],['👩','Ma·ma','mamá','مامان'],['👴','O·pa','el abuelo','پدربزرگ']]]},
+{n:21, l:2, e:'🐘', t:'Der E·le·fant im Bus',
+ s:['Ein E·le·fant will Bus fah·ren.','A·ber er passt nicht in den Bus.','Der Fah·rer hat ei·ne I·dee.','Jetzt fährt der E·le·fant auf dem Dach!'],
+ es:'Un elefante quiere ir en autobús. Pero no cabe en el autobús. El conductor tiene una idea. ¡Ahora el elefante va en el techo!', fa:'یک فیل می‌خواهد با اتوبوس برود. اما در اتوبوس جا نمی‌شود. راننده فکری دارد. حالا فیل روی سقف اتوبوس سوار است!',
+ q:[[0,'Was will der E·le·fant?','¿Qué quiere el elefante?','فیل چه می‌خواهد؟',['🚌','Bus fah·ren','ir en autobús','با اتوبوس برود'],['✈️','flie·gen','volar','پرواز کند'],['🚲','Rad fah·ren','ir en bici','دوچرخه‌سواری کند']],
+    [1,'Passt er in den Bus?','¿Cabe en el autobús?','آیا در اتوبوس جا می‌شود؟',['👎','nein','no','نه'],['👍','ja','sí','بله'],['🤏','ein biss·chen','un poco','کمی']],
+    [3,'Wo fährt er jetzt?','¿Dónde va ahora?','حالا کجا سوار است؟',['🔝','auf dem Dach','en el techo','روی سقف'],['💺','auf ei·nem Sitz','en un asiento','روی صندلی'],['🚶','hin·ter dem Bus','detrás del autobús','پشت اتوبوس']]]},
+{n:22, l:2, e:'🥅', t:'Fuß·ball im Gar·ten',
+ s:['I·la und A·hoo·ra spie·len Fuß·ball.','A·hoo·ra steht im Tor.','I·la schießt ganz fest.','Der Ball fliegt in den Gar·ten von Frau Mai·er.','Frau Mai·er lacht und wirft ihn zu·rück.'],
+ es:'Ila y Ahoora juegan al fútbol. Ahoora está en la portería. Ila chuta muy fuerte. El balón vuela al jardín de la señora Maier. La señora Maier se ríe y lo devuelve.', fa:'ایلا و اهورا فوتبال بازی می‌کنند. اهورا دروازه‌بان است. ایلا خیلی محکم شوت می‌زند. توپ به باغ خانم مایر می‌رود. خانم مایر می‌خندد و آن را پس می‌اندازد.',
+ q:[[1,'Wer steht im Tor?','¿Quién está en la portería?','چه کسی دروازه‌بان است؟',['🧤','A·hoo·ra','Ahoora','اهورا'],['⚽','I·la','Ila','ایلا'],['👵','Frau Mai·er','la señora Maier','خانم مایر']],
+    [3,'Wo·hin fliegt der Ball?','¿Adónde vuela el balón?','توپ کجا می‌رود؟',['🏡','in den Gar·ten','al jardín','به باغ'],['🌳','auf den Baum','al árbol','روی درخت'],['🏠','auf das Dach','al tejado','روی پشت‌بام']],
+    [4,'Was macht Frau Mai·er?','¿Qué hace la señora Maier?','خانم مایر چه می‌کند؟',['😄','sie lacht','se ríe','می‌خندد'],['😡','sie schimpft','regaña','دعوا می‌کند'],['😢','sie weint','llora','گریه می‌کند']]]},
+{n:23, l:2, e:'🦷', t:'Der Wa·ckel·zahn',
+ s:['I·la hat ei·nen Wa·ckel·zahn.','Er wa·ckelt und wa·ckelt.','Beim Ap·fel·es·sen fällt er raus!','I·la legt den Zahn un·ter sein Kis·sen.'],
+ es:'Ila tiene un diente flojo. Se mueve y se mueve. ¡Se le cae comiendo una manzana! Ila pone el diente debajo de su almohada.', fa:'ایلا یک دندان لق دارد. تکان می‌خورد و تکان می‌خورد. موقع خوردن سیب می‌افتد! ایلا دندان را زیر بالشش می‌گذارد.',
+ q:[[0,'Was hat I·la?','¿Qué tiene Ila?','ایلا چه دارد؟',['🦷','ei·nen Wa·ckel·zahn','un diente flojo','دندان لق'],['🤕','Bauch·weh','dolor de barriga','دل‌درد'],['🤧','Schnup·fen','catarro','سرماخوردگی']],
+    [2,'Wann fällt der Zahn raus?','¿Cuándo se cae el diente?','دندان کی می‌افتد؟',['🍎','beim Ap·fel·es·sen','comiendo una manzana','موقع خوردن سیب'],['🪥','beim Zäh·ne·put·zen','al lavarse los dientes','موقع مسواک زدن'],['😴','beim Schla·fen','durmiendo','موقع خواب']],
+    [3,'Wo·hin legt I·la den Zahn?','¿Dónde pone Ila el diente?','ایلا دندان را کجا می‌گذارد؟',['🛏️','un·ter das Kis·sen','debajo de la almohada','زیر بالش'],['📦','in ei·ne Kis·te','en una caja','در یک جعبه'],['🎒','in den Ran·zen','en la mochila','در کیف']]]},
+{n:24, l:2, e:'🐦', t:'Der Vo·gel am Fens·ter',
+ s:['Am Fens·ter sitzt ein Vo·gel.','Er hat Hun·ger.','A·ra gibt ihm Kör·ner.','Der Vo·gel singt ein Lied.','Dann fliegt er zu sei·nem Nest.'],
+ es:'En la ventana hay un pájaro. Tiene hambre. Ara le da semillas. El pájaro canta una canción. Luego vuela a su nido.', fa:'کنار پنجره یک پرنده نشسته. گرسنه است. آرا به او دانه می‌دهد. پرنده آواز می‌خواند. بعد به لانه‌اش پرواز می‌کند.',
+ q:[[0,'Wo sitzt der Vo·gel?','¿Dónde está el pájaro?','پرنده کجا نشسته؟',['🪟','am Fens·ter','en la ventana','کنار پنجره'],['🚪','an der Tür','en la puerta','کنار در'],['🚗','auf dem Au·to','en el coche','روی ماشین']],
+    [2,'Was gibt A·ra ihm?','¿Qué le da Ara?','آرا به او چه می‌دهد؟',['🌾','Kör·ner','semillas','دانه'],['🍪','Kek·se','galletas','بیسکویت'],['🧃','Saft','zumo','آبمیوه']],
+    [4,'Wo·hin fliegt er?','¿Adónde vuela?','کجا پرواز می‌کند؟',['🪺','zu sei·nem Nest','a su nido','به لانه‌اش'],['🏫','zur Schu·le','al colegio','به مدرسه'],['☁️','zu ei·ner Wol·ke','a una nube','به یک ابر']]]},
+{n:25, l:2, e:'🧦', t:'Wo ist die So·cke?',
+ s:['I·las So·cke ist weg.','Er sucht un·ter dem Bett.','Er sucht im Schrank.','Da kommt Mi·mi, die Kat·ze.','Sie hat die So·cke im Maul!'],
+ es:'El calcetín de Ila ha desaparecido. Busca debajo de la cama. Busca en el armario. Entonces llega Mimi, la gata. ¡Tiene el calcetín en la boca!', fa:'جوراب ایلا گم شده. زیر تخت را می‌گردد. در کمد را می‌گردد. میمی، گربه، می‌آید. جوراب در دهانش است!',
+ q:[[0,'Was ist weg?','¿Qué ha desaparecido?','چه چیزی گم شده؟',['🧦','die So·cke','el calcetín','جوراب'],['👟','der Schuh','el zapato','کفش'],['🧢','die Müt·ze','la gorra','کلاه']],
+    [1,'Wo sucht I·la zu·erst?','¿Dónde busca Ila primero?','ایلا اول کجا را می‌گردد؟',['🛏️','un·ter dem Bett','debajo de la cama','زیر تخت'],['🚪','im Schrank','en el armario','در کمد'],['🛁','im Bad','en el baño','در حمام']],
+    [4,'Wer hat die So·cke?','¿Quién tiene el calcetín?','جوراب دست کیست؟',['🐱','Mi·mi','Mimi','میمی'],['🐶','Bel·lo','Bello','بلو'],['👧','A·ra','Ara','آرا']]]},
+{n:26, l:2, e:'🍕', t:'Wir ma·chen Piz·za',
+ s:['Heu·te ma·chen wir Piz·za.','Pa·pa macht den Teig.','I·la legt To·ma·ten drauf.','A·ra legt Kä·se drauf.','Mmh, le·cker!'],
+ es:'Hoy hacemos pizza. Papá hace la masa. Ila pone tomates. Ara pone queso. ¡Mmm, qué rico!', fa:'امروز پیتزا درست می‌کنیم. بابا خمیر را درست می‌کند. ایلا گوجه رویش می‌گذارد. آرا پنیر رویش می‌گذارد. به‌به، خوشمزه!',
+ q:[[1,'Wer macht den Teig?','¿Quién hace la masa?','چه کسی خمیر را درست می‌کند؟',['👨','Pa·pa','papá','بابا'],['👩','Ma·ma','mamá','مامان'],['👵','O·ma','la abuela','مادربزرگ']],
+    [2,'Was legt I·la drauf?','¿Qué pone Ila?','ایلا چه رویش می‌گذارد؟',['🍅','To·ma·ten','tomates','گوجه'],['🧀','Kä·se','queso','پنیر'],['🍍','A·na·nas','piña','آناناس']],
+    [3,'Was legt A·ra drauf?','¿Qué pone Ara?','آرا چه رویش می‌گذارد؟',['🧀','Kä·se','queso','پنیر'],['🍅','To·ma·ten','tomates','گوجه'],['🍄','Pil·ze','champiñones','قارچ']]]},
+{n:27, l:2, e:'🐲', t:'Flo, der klei·ne Dra·che',
+ s:['Der klei·ne Dra·che heißt Flo.','Er will Feu·er spu·cken.','A·ber es kom·men nur Sei·fen·bla·sen!','Die Kin·der fin·den das toll.','Jetzt ist Flo stolz.'],
+ es:'El dragoncito se llama Flo. Quiere echar fuego. ¡Pero solo le salen pompas de jabón! A los niños les encanta. Ahora Flo está orgulloso.', fa:'اسم اژدهای کوچک فلو است. می‌خواهد آتش بیرون بدهد. اما فقط حباب صابون بیرون می‌آید! بچه‌ها خوششان می‌آید. حالا فلو به خودش افتخار می‌کند.',
+ q:[[1,'Was will Flo?','¿Qué quiere Flo?','فلو چه می‌خواهد؟',['🔥','Feu·er spu·cken','echar fuego','آتش بیرون بدهد'],['🏊','schwim·men','nadar','شنا کند'],['🎵','sin·gen','cantar','آواز بخواند']],
+    [2,'Was kommt raus?','¿Qué le sale?','چه بیرون می‌آید؟',['🫧','Sei·fen·bla·sen','pompas de jabón','حباب صابون'],['🔥','Feu·er','fuego','آتش'],['💧','Was·ser','agua','آب']],
+    [4,'Wie fühlt sich Flo am En·de?','¿Cómo se siente Flo al final?','فلو در آخر چه حسی دارد؟',['😊','stolz','orgulloso','سربلند'],['😢','trau·rig','triste','غمگین'],['😡','wü·tend','enfadado','عصبانی']]]},
+{n:28, l:2, e:'🎃', t:'Der Kür·bis',
+ s:['Im Gar·ten wächst ein Kür·bis.','Er wird groß und dick und o·ran·ge.','A·hoo·ra schnitzt ein Ge·sicht hi·nein.','In der Nacht leuch·tet der Kür·bis.'],
+ es:'En el jardín crece una calabaza. Se hace grande, gorda y naranja. Ahoora le talla una cara. Por la noche la calabaza brilla.', fa:'در باغ یک کدو تنبل رشد می‌کند. بزرگ و چاق و نارنجی می‌شود. اهورا رویش یک صورت می‌تراشد. شب کدو روشن می‌شود.',
+ q:[[0,'Wo wächst der Kür·bis?','¿Dónde crece la calabaza?','کدو کجا رشد می‌کند؟',['🏡','im Gar·ten','en el jardín','در باغ'],['🌲','im Wald','en el bosque','در جنگل'],['🏫','in der Schu·le','en el colegio','در مدرسه']],
+    [1,'Wel·che Far·be hat er?','¿De qué color es?','چه رنگی است؟',['🟠','o·ran·ge','naranja','نارنجی'],['🟣','li·la','morada','بنفش'],['🔵','blau','azul','آبی']],
+    [2,'Was schnitzt A·hoo·ra?','¿Qué talla Ahoora?','اهورا چه می‌تراشد؟',['🎃','ein Ge·sicht','una cara','یک صورت'],['⭐','ei·nen Stern','una estrella','یک ستاره'],['❤️','ein Herz','un corazón','یک قلب']]]},
+{n:29, l:2, e:'🐒', t:'Der Af·fe im Zoo',
+ s:['Im Zoo wohnt ein Af·fe.','Er klaut I·las Ba·na·ne.','Er klet·tert auf ei·nen Baum.','O·ben isst er die Ba·na·ne.','Dann winkt er I·la zu.'],
+ es:'En el zoo vive un mono. Le roba el plátano a Ila. Trepa a un árbol. Arriba se come el plátano. Luego saluda a Ila con la mano.', fa:'در باغ وحش یک میمون زندگی می‌کند. موز ایلا را می‌دزدد. از یک درخت بالا می‌رود. آن بالا موز را می‌خورد. بعد برای ایلا دست تکان می‌دهد.',
+ q:[[1,'Was klaut der Af·fe?','¿Qué roba el mono?','میمون چه می‌دزدد؟',['🍌','die Ba·na·ne','el plátano','موز'],['🧢','die Müt·ze','la gorra','کلاه'],['🍦','das Eis','el helado','بستنی']],
+    [2,'Wo·hin klet·tert er?','¿Adónde trepa?','کجا بالا می‌رود؟',['🌳','auf ei·nen Baum','a un árbol','روی درخت'],['🏠','auf das Dach','al tejado','روی پشت‌بام'],['⛰️','auf den Berg','a la montaña','روی کوه']],
+    [4,'Was macht der Af·fe am En·de?','¿Qué hace el mono al final?','میمون در آخر چه می‌کند؟',['👋','er winkt','saluda','دست تکان می‌دهد'],['😴','er schläft','duerme','می‌خوابد'],['😭','er weint','llora','گریه می‌کند']]]},
+{n:30, l:2, e:'⭐', t:'Der klei·ne Stern',
+ s:['Ein klei·ner Stern fällt vom Him·mel.','Er lan·det im Gar·ten.','I·la fin·det ihn.','Der Stern ist trau·rig, er will nach Hau·se.','I·la wirft ihn ganz hoch zu·rück an den Him·mel.'],
+ es:'Una estrellita cae del cielo. Aterriza en el jardín. Ila la encuentra. La estrella está triste, quiere volver a casa. Ila la lanza muy alto, de vuelta al cielo.', fa:'یک ستارهٔ کوچک از آسمان می‌افتد. در باغ فرود می‌آید. ایلا آن را پیدا می‌کند. ستاره غمگین است، می‌خواهد به خانه برگردد. ایلا آن را خیلی بالا پرت می‌کند، به آسمان برمی‌گرداند.',
+ q:[[1,'Wo lan·det der Stern?','¿Dónde aterriza la estrella?','ستاره کجا فرود می‌آید؟',['🏡','im Gar·ten','en el jardín','در باغ'],['🏞️','im See','en el lago','در دریاچه'],['🏠','auf dem Dach','en el tejado','روی پشت‌بام']],
+    [3,'Wie ist der Stern?','¿Cómo está la estrella?','ستاره چه حالی دارد؟',['😢','trau·rig','triste','غمگین'],['😂','lus·tig','divertida','بامزه'],['😡','wü·tend','enfadada','عصبانی']],
+    [4,'Was macht I·la?','¿Qué hace Ila?','ایلا چه می‌کند؟',['🙌','er wirft ihn hoch','la lanza hacia arriba','آن را بالا پرت می‌کند'],['🎒','er packt ihn ein','la guarda','آن را در کیف می‌گذارد'],['🛏️','er nimmt ihn ins Bett','se la lleva a la cama','آن را به رختخواب می‌برد']]]},
+];
+
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+const plain = t => t.replace(/·/g, '');
+
+let syl = load('ilaSyl', true), help = load('ilaHelp', ''), level = load('ilaLevel', 1), done = load('ilaDone', {});
+if (help !== 'es' && help !== 'fa') help = '';
+const trSpan = t => help ? '<span class="tr" lang="' + help + '" dir="' + (help === 'fa' ? 'rtl' : 'ltr') + '">' + esc(t) + '</span>' : '';
+const pick = (es, fa) => help === 'es' ? es : fa;
+
+// ---------- speech: tap a word or a line to hear it ----------
+let deVoice = null;
+function pickVoice() { try { const v = speechSynthesis.getVoices(); deVoice = v.find(x => /^de[-_]DE/i.test(x.lang)) || v.find(x => /^de/i.test(x.lang)) || null; } catch (_) {} }
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (_) {}
+function speak(text, rate) {
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text)); u.lang = 'de-DE'; if (deVoice) u.voice = deVoice; u.rate = rate || .8; speechSynthesis.speak(u); } catch (_) {}
+}
+
+// a word as tappable syllables in blue and red
+function word(w) {
+  const parts = w.split('·');
+  return '<button type="button" class="w" data-say="' + esc(plain(w).replace(/[.,!?;:–]/g, '')) + '">' + parts.map((p, i) => '<span class="s' + (i % 2) + '">' + esc(p) + '</span>').join('') + '</button>';
+}
+const words = t => t.split(' ').map(word).join(' ');
+document.addEventListener('click', e => {
+  const w = e.target.closest('.w'); if (w) { speak(w.dataset.say, .7); w.classList.add('on'); setTimeout(() => w.classList.remove('on'), 500); }
+  const l = e.target.closest('[data-line]'); if (l) speak(l.dataset.line, .75);
+});
+
+// ---------- home ----------
+function applySettings() {
+  document.body.classList.toggle('syl', syl);
+  $('sylBtn').setAttribute('aria-pressed', String(syl));
+  $('sylBtn').textContent = syl ? '🌈 Silben bunt' : '⚫ Silben schwarz';
+  $('helpBtn').textContent = '🌐 ' + ({ '':'Deutsch', es:'Deutsch + Español', fa:'Deutsch + فارسی' })[help];
+}
+function renderHome() {
+  const stars = Object.values(done).reduce((a, b) => a + b, 0), n = Object.keys(done).length;
+  $('starsLine').innerHTML = '⭐ ' + stars + ' &nbsp; 📚 ' + n + '/' + ILA.length;
+  [1, 2].forEach(l => $('lv' + l).setAttribute('aria-pressed', String(level === l)));
+  $('tiles').innerHTML = ILA.filter(s => s.l === level).map(s => '<button type="button" class="tile' + (done[s.n] !== undefined ? ' done' : '') + '" data-n="' + s.n + '"><span class="no">' + s.n + '</span><span class="em">' + s.e + '</span><span class="st">' + (done[s.n] !== undefined ? '⭐'.repeat(done[s.n]) : '') + '</span></button>').join('');
+  const nx = ILA.find(s => done[s.n] === undefined) || ILA[0];
+  $('nextSub').textContent = nx.e + ' ' + plain(nx.t);
+  $('howto').innerHTML = '<b>So geht’s:</b>' + trSpan(pick('Así funciona:', 'این‌طوری:'))
+    + '<div style="margin-top:6px">👆 Lies langsam, Silbe für Silbe. Fahr mit dem Finger mit.' + trSpan(pick('Lee despacio, sílaba a sílaba, siguiendo con el dedo.', 'آرام بخوان، هجا به هجا. با انگشت دنبال کن.')) + '</div>'
+    + '<div style="margin-top:6px">🔊 Ein Wort ist schwer? Tipp drauf – dann hörst du es.' + trSpan(pick('¿Una palabra difícil? Tócala y la oirás.', 'کلمه سخت است؟ رویش بزن تا بشنوی.')) + '</div>'
+    + '<div style="margin-top:6px">❓ Dann kommen die Fragen. Falsch? Lies die gelbe Zeile noch mal!' + trSpan(pick('Luego vienen las preguntas. ¿Fallo? Vuelve a leer la línea amarilla.', 'بعد سؤال‌ها می‌آیند. اشتباه شد؟ خط زرد را دوباره بخوان!')) + '</div>';
+  applySettings();
+}
+$('lv1').onclick = () => { level = 1; save('ilaLevel', 1); renderHome(); };
+$('lv2').onclick = () => { level = 2; save('ilaLevel', 2); renderHome(); };
+$('tiles').onclick = e => { const t = e.target.closest('.tile'); if (t) openStory(+t.dataset.n); };
+$('nextBtn').onclick = () => { const nx = ILA.find(s => done[s.n] === undefined) || ILA[0]; openStory(nx.n); };
+$('sylBtn').onclick = () => { syl = !syl; save('ilaSyl', syl); applySettings(); };
+$('helpBtn').onclick = () => { help = help === '' ? 'es' : help === 'es' ? 'fa' : ''; save('ilaHelp', help); renderHome(); };
+$('back').onclick = () => { try { speechSynthesis.cancel(); } catch (_) {} show('home'); renderHome(); };
+
+// ---------- a story ----------
+let ST = null, QI = 0, stars = 0, tries = 0;
+function show(id) { ['home', 'story'].forEach(s => { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
+function openStory(n) {
+  ST = ILA.find(s => s.n === n); QI = 0; stars = 0;
+  $('stEm').textContent = ST.e; $('stTitle').innerHTML = words(ST.t);
+  $('stText').innerHTML = ST.s.map((t, i) => '<div class="line" id="ln' + i + '">' + words(t) + '<button type="button" class="say" data-line="' + esc(plain(t)) + '" aria-label="Satz vorlesen">🔊</button></div>').join('');
+  $('stHelp').innerHTML = help ? '<div class="card">' + trSpan(pick(ST.es, ST.fa)) + '</div>' : '';
+  $('qArea').innerHTML = ''; $('readDone').hidden = false; $('stStars').textContent = '⭐ 0';
+  show('story');
+}
+$('readDone').onclick = () => { $('readDone').hidden = true; askQ(); };
+function askQ() {
+  document.querySelectorAll('.line').forEach(l => l.classList.remove('hit'));
+  if (QI >= ST.q.length) return finish();
+  const q = ST.q[QI]; tries = 0;
+  const opts = q.slice(4).map((o, i) => ({ o, ok:i === 0 }));
+  for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+  const card = document.createElement('div'); card.className = 'card'; card.id = 'q' + QI;
+  card.innerHTML = '<div class="qtext">❓ ' + words(q[1]) + '<button type="button" class="say" data-line="' + esc(plain(q[1])) + '">🔊</button></div>' + trSpan(pick(q[2], q[3]))
+    + '<div class="opts">' + opts.map(x => '<button type="button" class="opt" data-ok="' + x.ok + '" data-word="' + esc(plain(x.o[1])) + '"><span class="pic">' + x.o[0] + '</span><span class="lab">' + x.o[1].split(' ').map(w => w.split('·').map((p, i) => '<span class="s' + (i % 2) + '">' + esc(p) + '</span>').join('')).join(' ') + '</span>' + trSpan(pick(x.o[2], x.o[3])) + '</button>').join('') + '</div>'
+    + '<div class="fb" id="fb' + QI + '"></div>';
+  // previous question cards go away so the screen stays calm
+  $('qArea').innerHTML = ''; $('qArea').appendChild(card);
+  card.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+const PRAISE = ['Super!', 'Toll!', 'Richtig!', 'Klasse!', 'Prima!', 'Spitze!'];
+$('qArea').addEventListener('click', e => {
+  const b = e.target.closest('.opt'); if (!b || b.disabled) return;
+  const card = b.closest('.card'), q = ST.q[QI];
+  tries++;
+  if (b.dataset.ok === 'true') {
+    if (tries === 1) { stars++; $('stStars').textContent = '⭐ ' + stars; }
+    card.querySelectorAll('.opt').forEach(o => { o.disabled = true; });
+    b.classList.add('right', 'pop');
+    const p = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+    $('fb' + QI).className = 'fb ok'; $('fb' + QI).textContent = '🎉 ' + p;
+    speak(p, .9);
+    $('ln' + q[0]).classList.add('hit');
+    setTimeout(() => { QI++; askQ(); }, 1600);
+  } else {
+    b.classList.add('wrong'); b.disabled = true; card.classList.add('shake'); setTimeout(() => card.classList.remove('shake'), 400);
+    $('fb' + QI).className = 'fb no'; $('fb' + QI).innerHTML = '🔍 Lies die gel·be Zei·le noch mal!'.replace(/·/g, '') + trSpan(pick('Vuelve a leer la línea amarilla.', 'خط زرد را دوباره بخوان.'));
+    speak('Lies die gelbe Zeile noch mal!', .9);
+    const ln = $('ln' + q[0]); ln.classList.add('hit'); ln.scrollIntoView({ behavior:'smooth', block:'center' });
+    setTimeout(() => card.scrollIntoView({ behavior:'smooth', block:'center' }), 2600);
+  }
+});
+function finish() {
+  done[ST.n] = Math.max(done[ST.n] || 0, stars); save('ilaDone', done);
+  const nx = ILA.find(s => s.n === ST.n + 1);
+  const all = stars === ST.q.length;
+  $('qArea').innerHTML = '<div class="card" style="text-align:center"><div style="font-size:56px">' + '⭐'.repeat(stars) + '☆'.repeat(ST.q.length - stars) + '</div>'
+    + '<div style="font-size:32px; font-weight:800">' + (all ? 'Super gelesen, Ila! 🏆' : 'Gut gemacht, Ila! 💪') + '</div>'
+    + '<div class="row" style="margin-top:12px">' + (nx ? '<button type="button" class="big orange" id="goNext" style="flex:1">▶ ' + nx.e + '</button>' : '') + '<button type="button" class="big blue" id="goHome" style="flex:1">🏠</button></div></div>';
+  speak(all ? 'Super gelesen, Ila!' : 'Gut gemacht, Ila!', .9);
+  if (nx) $('goNext').onclick = () => openStory(nx.n);
+  $('goHome').onclick = () => { show('home'); renderHome(); };
+  $('qArea').scrollIntoView({ behavior:'smooth', block:'center' });
+  if (all) { const pool = ['⭐', '🎉', '🐣', '📖', '✨']; for (let i = 0; i < 26; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.textContent = pool[i % 5]; d.style.left = Math.random() * 100 + 'vw'; d.style.animationDelay = Math.random() * .8 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); } }
+}
+renderHome();
+</script>
+</body>
+</html>
