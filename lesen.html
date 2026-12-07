@@ -53,7 +53,7 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
 .stats b{display:block; font-size:30px; line-height:1.1}
 .stats span{color:var(--muted); font-size:15px}
 .levels{display:flex; gap:6px; background:var(--soft); border-radius:16px; padding:4px}
-.levels button{flex:1; border-radius:12px; padding:8px 4px 5px; font-weight:800; font-size:17px; color:var(--muted); line-height:1.1}
+.levels button{flex:1; border-radius:12px; padding:8px 2px 5px; font-weight:800; font-size:16px; color:var(--muted); line-height:1.1}
 .levels button[aria-pressed=true]{background:var(--card); color:var(--ink); box-shadow:0 2px 0 rgba(0,0,0,.08)}
 .tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px}
 .tile{background:var(--soft); border-radius:16px; padding:8px 6px 6px; text-align:center; line-height:1.1; position:relative}
@@ -147,6 +147,7 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
         <button type="button" id="lv1" data-t>🌱 Stufe 1</button>
         <button type="button" id="lv2" data-t>🌿 Stufe 2</button>
         <button type="button" id="lv3" data-t>🌳 Stufe 3</button>
+        <button type="button" id="lv4" data-t>📜 Saadi</button>
       </div>
       <div class="tiles" id="tiles" style="margin-top:10px"></div>
       <p class="sub" style="font-size:15px; margin-top:10px" data-t>🎓 = Geschichte mit Detektiv-Hilfe: Sie zeigt dir, wie man denkt.</p>
@@ -212,6 +213,7 @@ const STATIC = {
   '🌱 Stufe 1': ['nivel 1', 'مرحلهٔ ۱'],
   '🌿 Stufe 2': ['nivel 2', 'مرحلهٔ ۲'],
   '🌳 Stufe 3': ['nivel 3', 'مرحلهٔ ۳'],
+  '📜 Saadi': ['Saadi', 'سعدی'],
   '🎓 = Geschichte mit Detektiv-Hilfe: Sie zeigt dir, wie man denkt.': ['🎓 = historia con ayuda de detective: te enseña cómo pensar.', '🎓 = داستان با کمک کارآگاه: نشانت می‌دهد چطور فکر کنی.'],
   '◀ Zurück': ['volver', 'برگشت'],
   'Weiter ▶': ['seguir', 'ادامه'],
@@ -435,13 +437,13 @@ function renderHome() {
   $('sDone').textContent = n + '/' + STORIES.length; $('sStars').textContent = stars; $('sBadge').textContent = lessonsDone ? '🏅' : '–';
   const nx = nextStory();
   $('nextSub').innerHTML = nx ? esc('Nr. ' + nx.n + ' · ' + nx.e + ' ' + nx.t) : '';
-  [1, 2, 3].forEach(l => $('lv' + l).setAttribute('aria-pressed', String(level === l)));
+  [1, 2, 3, 4].forEach(l => $('lv' + l).setAttribute('aria-pressed', String(level === l)));
   $('tiles').innerHTML = STORIES.filter(s => s.l === level).map(s =>
     '<button type="button" class="tile' + (done[s.n] !== undefined ? ' done' : '') + (s.g ? ' guided' : '') + '" data-n="' + s.n + '"><span class="no">' + s.n + '</span><span class="em">' + s.e + '</span><span class="nm">' + esc(s.t) + '</span>'
     + '<span class="st">' + (done[s.n] !== undefined ? '⭐'.repeat(done[s.n]) + '☆'.repeat(s.q.length + (s.w ? 1 : 0) - done[s.n]) : '') + '</span></button>').join('');
   voiceLabel();
 }
-[1, 2, 3].forEach(l => { $('lv' + l).onclick = () => { level = l; save('lsLevel', l); renderHome(); }; });
+[1, 2, 3, 4].forEach(l => { $('lv' + l).onclick = () => { level = l; save('lsLevel', l); renderHome(); }; });
 $('tiles').onclick = e => { const t = e.target.closest('.tile'); if (t) openStory(+t.dataset.n); };
 $('nextBtn').onclick = () => { const s = nextStory(); if (s) openStory(s.n); };
 
@@ -465,7 +467,7 @@ function openStory(n) {
   ST = STORIES.find(s => s.n === n); if (!ST) return;
   ST.stars = 0; ST.qi = -1;
   $('stEm').textContent = ST.e; $('stTitle').textContent = ST.t;
-  $('stNo').innerHTML = esc('Nr. ' + ST.n + ' · ' + ['', '🌱 Stufe 1', '🌿 Stufe 2', '🌳 Stufe 3'][ST.l]) + (ST.g ? ' · 🎓 ' + esc('mit Detektiv-Hilfe') : '');
+  $('stNo').innerHTML = esc('Nr. ' + ST.n + ' · ' + ['', '🌱 Stufe 1', '🌿 Stufe 2', '🌳 Stufe 3', '📜 Saadi'][ST.l]) + (ST.g ? ' · 🎓 ' + esc('mit Detektiv-Hilfe') : '');
   $('stText').innerHTML = ST.s.split(/\n+/).map(p => '<p>' + sentences(p).map(s => '<span class="sen">' + esc(s) + '</span>').join(' ') + '</p>').join('');
   $('qArea').innerHTML = ''; $('readDone').hidden = false; Q = null;
   $('storyStars').textContent = '⭐ 0';
