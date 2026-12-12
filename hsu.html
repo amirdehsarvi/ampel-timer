@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HSU">
+<link rel="apple-touch-icon" href="hsu-icon.png">
+<title>HSU-Probe</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Baloo+2:wght@600;700;800&display=swap">
+<style>
+/* Home (subjects) -> Subject (topics with progress) -> Lernzettel (one card per topic) | Üben (questions by topic,
+   wrong ones come back) | Probe (mixed test with a grade and a mistakes list). Subjects live in hsu-*.js files. */
+:root{
+  --bg1:#effbea; --bg2:#d6f0cf; --ink:#1e2a1f; --muted:#5b6b5c; --card:#fff; --soft:#f1f6ee;
+  --accent:#2f855a; --accent2:#d97706; --blue:#2563eb; --good:#16a34a; --bad:#dc2626;
+  --font:'Baloo 2', ui-rounded, system-ui, sans-serif; --read:'Andika', 'Baloo 2', system-ui, sans-serif;
+  color-scheme:light;
+}
+html{background:var(--bg2)}
+body{margin:0; min-height:100vh; background:linear-gradient(170deg,var(--bg1),var(--bg2)) fixed; background-color:var(--bg1); color:var(--ink); font-family:var(--font); -webkit-tap-highlight-color:transparent}
+.app{box-sizing:border-box; padding:12px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display:flex; justify-content:center}
+.screen{width:100%; max-width:720px; display:flex; flex-direction:column; gap:12px}
+.screen[hidden]{display:none}
+h1{margin:6px 0 0; text-align:center; font-size:clamp(34px,9vw,52px); line-height:1}
+h2{margin:0 0 6px; font-size:24px; line-height:1.15}
+.sub{margin:0; text-align:center; color:var(--muted); font-size:18px}
+.card{background:var(--card); border-radius:22px; padding:16px; box-shadow:0 4px 0 rgba(30,42,31,.08)}
+button{font:inherit; color:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
+.big{width:100%; border-radius:20px; padding:13px 12px 9px; font-size:clamp(21px,5.5vw,27px); font-weight:800; color:#fff; background:var(--accent); box-shadow:0 5px 0 rgba(0,0,0,.2); line-height:1.15}
+.big:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.big.orange{background:var(--accent2)} .big.blue{background:var(--blue)} .big.grey{background:#94a3b8}
+.big small{display:block; font-size:15px; font-weight:600; opacity:.95}
+.chip{background:var(--card); border-radius:999px; padding:6px 14px 4px; font-weight:700; font-size:16px; box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.spacer{flex:1}
+.tr{display:block; font-size:.8em; font-weight:600; opacity:.7; margin-top:2px; font-family:var(--font); unicode-bidi:isolate}
+.tr[dir=rtl]{text-align:right}
+/* subject + topics */
+.subj{display:flex; align-items:center; gap:12px; text-align:left; width:100%; background:var(--soft); border-radius:18px; padding:12px}
+.subj .em{font-size:44px}
+.subj b{font-size:24px}
+.topic{display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid #e5ece2}
+.topic:last-child{border-bottom:0}
+.topic .em{font-size:28px; width:36px; text-align:center}
+.topic .nm{flex:1; font-weight:700; font-size:18px; line-height:1.2}
+.bar{height:8px; background:#e5ece2; border-radius:6px; overflow:hidden; margin-top:4px}
+.bar i{display:block; height:100%; background:var(--good); border-radius:6px}
+.mini{font-size:15px; padding:4px 10px 2px; border-radius:999px; background:#e8f3e4; font-weight:700}
+/* learn */
+.learn p{margin:0 0 10px; font-family:var(--read); font-size:clamp(19px,4.8vw,22px); line-height:1.45}
+.learn b{color:#14532d}
+.leaves{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center; margin:6px 0 12px}
+.leaves div{font-size:15px; font-weight:700; line-height:1.15}
+.leaves svg{width:100%; height:auto; max-height:120px}
+.house{display:flex; flex-direction:column; gap:3px; margin:6px 0 12px; font-size:17px; font-weight:700}
+.house div{border-radius:10px; padding:8px 10px 6px; display:flex; justify-content:space-between; gap:8px; align-items:center}
+.house .roof{clip-path:polygon(8% 100%, 50% 0, 92% 100%); padding:26px 10px 8px; justify-content:center; text-align:center; flex-direction:column; gap:0}
+.dots{display:flex; gap:6px; justify-content:center; flex-wrap:wrap}
+.dots i{width:10px; height:10px; border-radius:50%; background:#cfe3c8}
+.dots i.on{background:var(--accent)}
+/* quiz */
+.qhead{display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--muted); font-weight:700}
+.qtext{font-family:var(--read); font-size:clamp(21px,5.4vw,26px); font-weight:700; line-height:1.3; margin:8px 0 12px}
+.opts{display:flex; flex-direction:column; gap:8px}
+.opt{text-align:left; background:var(--soft); border-radius:16px; padding:11px 14px 9px; font-family:var(--read); font-size:clamp(19px,4.8vw,22px); line-height:1.3; border:3px solid transparent; box-shadow:0 3px 0 rgba(0,0,0,.07)}
+.opt:active{transform:translateY(2px)}
+.opt.right{background:#dcfce7; border-color:var(--good)}
+.opt.wrong{background:#fee2e2; border-color:var(--bad); opacity:.75}
+.opt.sel{border-color:var(--blue); background:#dbeafe}
+.opt.done{opacity:.45}
+.tfrow{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.tfrow .opt{text-align:center; font-size:24px; font-weight:800}
+.match{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.match .col{display:flex; flex-direction:column; gap:8px}
+.match .opt{font-size:clamp(16px,4.2vw,20px); padding:9px 10px 7px}
+.built{display:flex; flex-direction:column; gap:6px; margin-bottom:10px}
+.built div{background:#dcfce7; border-radius:12px; padding:8px 12px 6px; font-family:var(--read); font-size:18px}
+.explain{background:#fff7d6; border-radius:14px; padding:10px 12px; font-size:18px; line-height:1.35; margin-top:10px}
+.fb{font-size:24px; font-weight:800; margin-top:10px}
+.fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+.model{background:#eef2ff; border-radius:14px; padding:10px 12px; margin-top:10px; font-family:var(--read); font-size:20px; line-height:1.4}
+.keys{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.keys span{background:#fff; border-radius:999px; padding:3px 10px 1px; font-size:16px; font-weight:700}
+.shake{animation:shake .35s} @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.grade{font-size:72px; font-weight:800; line-height:1; text-align:center}
+.mistake{border-top:1px solid #e5ece2; padding:8px 0; font-size:17px; line-height:1.35}
+.confetti{position:fixed; top:-40px; font-size:28px; pointer-events:none; animation:fall 3s linear forwards; z-index:9}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion: reduce){.shake{animation:none}.confetti{display:none}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="screen" id="home">
+    <h1>📚 HSU-Probe</h1>
+    <p class="sub" id="homeSub"></p>
+    <div class="card" id="subjects"></div>
+    <div class="row" style="justify-content:center">
+      <button type="button" class="chip" id="helpBtn">🌐 Deutsch</button>
+      <button type="button" class="chip" id="voiceBtn">🔊</button>
+    </div>
+  </section>
+
+  <section class="screen" id="subject" hidden>
+    <div class="row"><button type="button" class="chip" id="subjBack">◀</button><span class="spacer"></span><span class="chip" id="subjStats"></span></div>
+    <h1 id="subjTitle" style="font-size:clamp(28px,8vw,42px)"></h1>
+    <button type="button" class="big blue" id="goLearn"></button>
+    <button type="button" class="big" id="goPractice"></button>
+    <button type="button" class="big orange" id="goTest"></button>
+    <div class="card" id="topicList"></div>
+  </section>
+
+  <section class="screen" id="learn" hidden>
+    <div class="row"><button type="button" class="chip" id="learnBack">◀</button><span class="spacer"></span><div class="dots" id="learnDots"></div></div>
+    <div class="card learn" id="learnBody"></div>
+    <div class="row">
+      <button type="button" class="big grey" id="learnPrev" style="flex:1">◀</button>
+      <button type="button" class="big" id="learnPractice" style="flex:2"></button>
+      <button type="button" class="big blue" id="learnNext" style="flex:1">▶</button>
+    </div>
+  </section>
+
+  <section class="screen" id="quiz" hidden>
+    <div class="row"><button type="button" class="chip" id="quizBack">◀</button><span class="spacer"></span><span class="chip" id="quizInfo"></span></div>
+    <div class="card" id="quizCard"></div>
+  </section>
+</main>
+
+<script src="hsu-pflanzen.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ---------- helper language: German stays, Spanish or Farsi underneath ----------
+let help = load('hsuHelp', '');
+if (help !== 'es' && help !== 'fa') help = '';
+const trSpan = t => help && t ? '<span class="tr" lang="' + help + '" dir="' + (help === 'fa' ? 'rtl' : 'ltr') + '">' + esc(t) + '</span>' : '';
+const T = x => typeof x === 'string' ? esc(x) : esc(x[0]) + trSpan(help === 'es' ? x[1] : x[2]);
+const TH = x => x[0] + trSpan(help === 'es' ? x[1] : x[2]);   // German part may contain <b>
+const UI = {
+  sub:['Lernen, üben, Probe schreiben – Thema für Thema.', 'Aprender, practicar, hacer el examen: tema a tema.', 'یاد بگیر، تمرین کن، امتحان بده – موضوع به موضوع.'],
+  more:['Weitere HSU-Themen kommen bald dazu.', 'Pronto habrá más temas.', 'موضوع‌های دیگر به‌زودی اضافه می‌شوند.'],
+  learn:['📖 Lernzettel', 'hojas de estudio', 'برگهٔ یادگیری'], learnS:['Alles Wichtige zum Nachlesen', 'Todo lo importante para leer', 'همهٔ نکته‌های مهم'],
+  practice:['🎯 Üben', 'practicar', 'تمرین'], practiceS:['Fragen zu allen Themen – Fehler kommen wieder', 'Preguntas de todos los temas; los fallos vuelven', 'سؤال از همهٔ موضوع‌ها – اشتباه‌ها برمی‌گردند'],
+  test:['📝 Probe schreiben', 'hacer el examen', 'امتحان آزمایشی'], testS:['Wie in der Schule: mit Note', 'Como en el cole: con nota', 'مثل مدرسه: با نمره'],
+  topics:['Themen', 'temas', 'موضوع‌ها'],
+  now:['Jetzt üben ▶', 'practicar ahora', 'حالا تمرین کن'],
+  right:['✅ Richtig!', '¡Correcto!', 'درست است!'], wrong:['❌ Leider falsch.', 'Incorrecto.', 'متأسفانه غلط.'],
+  next:['Weiter ▶', 'seguir', 'ادامه'],
+  tfTrue:['✅ richtig', 'verdadero', 'درست'], tfFalse:['❌ falsch', 'falso', 'غلط'],
+  tfQ:['Stimmt das?', '¿Es verdad?', 'درست است؟'],
+  matchHelp:['Tippe links, dann das Passende rechts.', 'Toca a la izquierda y luego lo que encaja a la derecha.', 'اول سمت چپ را بزن، بعد مورد مناسب سمت راست را.'],
+  orderHelp:['Tippe in der richtigen Reihenfolge.', 'Toca en el orden correcto.', 'به ترتیب درست بزن.'],
+  writeHelp:['Sag die Antwort laut oder schreib sie ins Heft. Dann vergleiche.', 'Dila en voz alta o escríbela. Luego compara.', 'جواب را بلند بگو یا در دفتر بنویس. بعد مقایسه کن.'],
+  show:['Antwort zeigen 👀', 'ver respuesta', 'نشان دادن جواب'],
+  mustHave:['Das sollte drin sein:', 'Debe incluir:', 'این‌ها باید در جواب باشد:'],
+  had:['✓ Hatte ich', 'lo tenía', 'داشتم'], hadNot:['Noch nicht', 'todavía no', 'هنوز نه'],
+  doneP:['Fertig geübt! 💪', '¡Práctica terminada!', 'تمرین تمام شد!'],
+  result:['Ergebnis', 'resultado', 'نتیجه'], grade:['ungefähre Note', 'nota aproximada', 'نمرهٔ تقریبی'],
+  mistakes:['Das üben wir noch:', 'Esto hay que practicarlo:', 'این‌ها را باز تمرین می‌کنیم:'],
+  fixMist:['🎯 Fehler üben', 'practicar los fallos', 'تمرین اشتباه‌ها'], home:['Übersicht', 'inicio', 'فهرست'],
+  noMist:['Keine Fehler – super! 🏆', 'Sin fallos, ¡genial!', 'بدون اشتباه – عالی!'],
+};
+
+// ---------- reading aloud ----------
+let voiceOn = load('hsuVoice', true), deVoice = null;
+function pickVoice() { try { const v = speechSynthesis.getVoices(); deVoice = v.find(x => /^de[-_]DE/i.test(x.lang)) || v.find(x => /^de/i.test(x.lang)) || null; } catch (_) {} }
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (_) {}
+function speak(text) { if (!voiceOn) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g, '')); u.lang = 'de-DE'; if (deVoice) u.voice = deVoice; u.rate = .9; speechSynthesis.speak(u); } catch (_) {} }
+
+// ---------- progress: for each question, how often it was right in a row ----------
+let mastery = load('hsuMastery', {});
+const qid = (S, i) => S.id + ':' + i;
+function topicScore(S, tp) {
+  const ids = S.qs.map((q, i) => q.tp === tp ? qid(S, i) : null).filter(Boolean);
+  if (!ids.length) return 0;
+  return Math.round(100 * ids.reduce((n, id) => n + Math.min(2, mastery[id] || 0), 0) / (2 * ids.length));
+}
+
+// ---------- drawings: leaves, tree rings, forest house ----------
+function leafSVG(form, edge, fill) {
+  const W = form === 'ei' ? (y => .55 * Math.sqrt(Math.max(0, 1 - y * y)) * (1 + .12 * y))
+          : form === 'herz' ? (y => y < .45 ? .66 * Math.pow((y + 1) / 1.45, .7) : .66 * Math.sqrt(Math.max(0, 1 - ((y - .45) / .5) ** 2)))
+          : (y => y < .55 ? .68 * (y + 1) / 1.55 : .68 * Math.sqrt(Math.max(0, 1 - ((y - .55) / .38) ** 2)));
+  const end = form === 'herz' ? .93 : form === 'dreieck' ? .93 : 1;
+  const E = edge === 'gesägt' ? (y => .035 * (((y * 16) % 1 + 1) % 1))
+          : edge === 'gewellt' ? (y => .035 * Math.sin(y * Math.PI * 4))
+          : (y => .2 * (Math.abs(Math.sin(y * Math.PI * 3.2)) - .55));
+  const pts = [];
+  for (let i = 0; i <= 80; i++) { const y = -1 + (end + 1) * i / 80, w = W(y); pts.push([w + E(y) * Math.min(1, w / .15), y]); }
+  const right = pts.map(([x, y]) => [Math.max(0, x), y]);
+  const notch = form === 'herz' ? [[0, .62]] : [];
+  const left = right.slice().reverse().map(([x, y]) => [-x, y]);
+  const all = right.concat(notch, left);
+  const d = 'M' + all.map(([x, y]) => (50 + x * 45).toFixed(1) + ' ' + (48 + y * 40).toFixed(1)).join(' L') + 'Z';
+  let veins = '';
+  for (let k = -.6; k < .7; k += .3) { const w = W(k) * .8; veins += '<path d="M50 ' + (48 + k * 40).toFixed(1) + ' l' + (w * 45).toFixed(1) + ' -9 M50 ' + (48 + k * 40).toFixed(1) + ' l' + (-w * 45).toFixed(1) + ' -9" stroke="rgba(0,0,0,.28)" stroke-width="1.2" fill="none"/>'; }
+  return '<svg viewBox="0 0 100 110" aria-hidden="true"><path d="' + d + '" fill="' + fill + '" stroke="rgba(0,0,0,.45)" stroke-width="1.5" stroke-linejoin="round"/>' + veins + '<path d="M50 10 L50 106" stroke="rgba(0,0,0,.45)" stroke-width="2"/></svg>';
+}
+function leavesBlock() {
+  const L = [['Buche', 'ei', 'gewellt', '#e7883c', ['eiförmig', 'gewellt']], ['Eiche', 'ei', 'gebuchtet', '#a5683a', ['eiförmig', 'gebuchtet']], ['Linde', 'herz', 'gesägt', '#e9cf3c', ['herzförmig', 'gesägt']], ['Birke', 'dreieck', 'gesägt', '#9bc53d', ['dreieckig', 'gesägt']]];
+  return '<div class="leaves">' + L.map(l => '<div>' + leafSVG(l[1], l[2], l[3]) + '<b>' + l[0] + '</b><br><span style="font-weight:600">' + l[4][0] + '<br>' + l[4][1] + '</span></div>').join('') + '</div>';
+}
+function ringsBlock() {
+  const widths = [9, 7, 8, 3, 8, 7, 2, 6];   // a dark line closes each year; narrow years are drawn narrow
+  let r = 4, circles = '';
+  const rings = widths.map(w => { r += w; return r; });
+  circles += '<circle cx="110" cy="110" r="' + (r + 9) + '" fill="#7c4a28"/>';
+  for (let i = rings.length - 1; i >= 0; i--) circles += '<circle cx="110" cy="110" r="' + rings[i] + '" fill="#f3d9a4" stroke="#9a6334" stroke-width="2.2"/>';
+  circles += '<circle cx="110" cy="110" r="4" fill="#9a6334"/>';
+  return '<div style="display:flex; gap:10px; align-items:center; margin:4px 0 12px; flex-wrap:wrap"><svg viewBox="0 0 220 220" style="width:200px; max-width:100%; flex:0 0 auto" aria-hidden="true">' + circles
+    + '<text x="110" y="214" text-anchor="middle" font-size="13" fill="#5b6b5c">Rinde</text></svg>'
+    + '<div style="flex:1; min-width:150px; font-size:17px; line-height:1.35"><b>' + T(['8 Ringe = 8 Jahre alt', '8 anillos = 8 años', '۸ حلقه = ۸ سال']) + '</b><br>' + T(['Der 4. und der 7. Ring sind schmal: schlechte Jahre.', 'El 4.º y el 7.º anillo son estrechos: años malos.', 'حلقهٔ چهارم و هفتم باریک‌اند: سال‌های بد.']) + '</div></div>';
+}
+function houseBlock() {
+  const F = [['#2f855a', '#fff', ['Kronenschicht', 'copas', 'لایهٔ تاج'], '🦉🐿️🪶'], ['#68a357', '#fff', ['Strauchschicht', 'arbustos', 'لایهٔ بوته‌ها'], '🐦🫐'], ['#a3cc6c', '#1e2a1f', ['Krautschicht', 'hierbas', 'لایهٔ علفی'], '🦌🦋🐝'], ['#c8b27a', '#1e2a1f', ['Bodenschicht', 'suelo', 'لایهٔ کف'], '🍄🐌🦔🐜'], ['#7a5232', '#fff', ['Wurzelschicht', 'raíces', 'لایهٔ ریشه'], '🦊🦡🪱']];
+  return '<div class="house">' + F.map((f, i) => '<div class="' + (i === 0 ? 'roof' : '') + '" style="background:' + f[0] + '; color:' + f[1] + '"><span>' + T(f[2]) + '</span><span style="font-size:22px">' + f[3] + '</span></div>').join('') + '</div>';
+}
+
+// ---------- screens ----------
+let S = null;   // current subject
+function show(id) { ['home', 'subject', 'learn', 'quiz'].forEach(s => { $(s).hidden = s !== id; }); window.scrollTo(0, 0); try { speechSynthesis.cancel(); } catch (_) {} }
+function renderHome() {
+  $('homeSub').innerHTML = T(UI.sub);
+  $('subjects').innerHTML = window.HSU.map((s, i) => {
+    const avg = Math.round(s.topics.reduce((n, t) => n + topicScore(s, t[0]), 0) / s.topics.length);
+    return '<button type="button" class="subj" data-i="' + i + '"><span class="em">' + s.e + '</span><span style="flex:1"><b>' + T(s.t) + '</b><div class="bar"><i style="width:' + avg + '%"></i></div></span><span class="mini">' + avg + '%</span></button>';
+  }).join('') + '<p class="sub" style="margin-top:10px; font-size:16px">' + T(UI.more) + '</p>';
+  $('helpBtn').textContent = '🌐 ' + ({ '':'Deutsch', es:'Deutsch + Español', fa:'Deutsch + فارسی' })[help];
+  $('voiceBtn').textContent = voiceOn ? '🔊 an' : '🔇 aus';
+}
+$('subjects').onclick = e => { const b = e.target.closest('.subj'); if (b) openSubject(+b.dataset.i); };
+$('helpBtn').onclick = () => { help = help === '' ? 'es' : help === 'es' ? 'fa' : ''; save('hsuHelp', help); renderHome(); };
+$('voiceBtn').onclick = () => { voiceOn = !voiceOn; save('hsuVoice', voiceOn); renderHome(); };
+
+function openSubject(i) { S = window.HSU[i]; renderSubject(); show('subject'); }
+function renderSubject() {
+  $('subjTitle').innerHTML = S.e + ' ' + T(S.t);
+  $('goLearn').innerHTML = T(UI.learn) + '<small>' + esc(UI.learnS[0]) + '</small>';
+  $('goPractice').innerHTML = T(UI.practice) + '<small>' + esc(UI.practiceS[0]) + '</small>';
+  $('goTest').innerHTML = T(UI.test) + '<small>' + esc(UI.testS[0]) + '</small>';
+  const best = load('hsuBest', {})[S.id];
+  $('subjStats').textContent = best ? '📝 ' + best + '%' : '📝 –';
+  $('topicList').innerHTML = '<h2>' + T(UI.topics) + '</h2>' + S.topics.map((t, i) => {
+    const sc = topicScore(S, t[0]);
+    return '<div class="topic"><span class="em">' + t[1] + '</span><div class="nm">' + T(t[2]) + '<div class="bar"><i style="width:' + sc + '%"></i></div></div>'
+      + '<button type="button" class="mini" data-learn="' + i + '">📖</button><button type="button" class="mini" data-prac="' + t[0] + '">🎯</button></div>';
+  }).join('');
+}
+$('subjBack').onclick = () => { renderHome(); show('home'); };
+$('topicList').onclick = e => { const l = e.target.closest('[data-learn]'), p = e.target.closest('[data-prac]'); if (l) openLearn(+l.dataset.learn); if (p) startPractice(p.dataset.prac); };
+$('goLearn').onclick = () => openLearn(0);
+$('goPractice').onclick = () => startPractice(null);
+$('goTest').onclick = () => startTest();
+
+// ---------- Lernzettel ----------
+let LI = 0;
+function openLearn(i) { LI = i; renderLearn(); show('learn'); }
+function renderLearn() {
+  const t = S.topics[LI], lines = S.learn[t[0]] || [];
+  $('learnBody').innerHTML = '<h2>' + t[1] + ' ' + T(t[2]) + '</h2>' + lines.map(l => l[0] === '@LEAVES@' ? leavesBlock() : l[0] === '@RINGS@' ? ringsBlock() : l[0] === '@HOUSE@' ? houseBlock() : '<p>' + TH(l) + '</p>').join('');
+  $('learnDots').innerHTML = S.topics.map((_, i) => '<i class="' + (i === LI ? 'on' : '') + '"></i>').join('');
+  $('learnPrev').style.visibility = LI ? 'visible' : 'hidden';
+  $('learnNext').style.visibility = LI < S.topics.length - 1 ? 'visible' : 'hidden';
+  $('learnPractice').innerHTML = T(UI.now);
+  window.scrollTo(0, 0);
+}
+$('learnPrev').onclick = () => { if (LI > 0) { LI--; renderLearn(); } };
+$('learnNext').onclick = () => { if (LI < S.topics.length - 1) { LI++; renderLearn(); } };
+$('learnPractice').onclick = () => startPractice(S.topics[LI][0]);
+$('learnBack').onclick = () => { renderSubject(); show('subject'); };
+
+// ---------- quiz engine (practice and test) ----------
+let Z = null;   // {mode, queue:[index], pos, points, max, wrong:[index], cur}
+function startPractice(tp) {
+  let idx = S.qs.map((q, i) => i).filter(i => !tp || S.qs[i].tp === tp);
+  idx = shuffle(idx).sort((a, b) => (mastery[qid(S, a)] || 0) - (mastery[qid(S, b)] || 0));   // weakest first
+  if (!tp) idx = idx.slice(0, 15);
+  Z = { mode:'practice', tp, queue:idx, pos:0, points:0, max:0, wrong:[] };
+  show('quiz'); nextQ();
+}
+function startTest() {
+  // one question from each topic first, then fill up to 14 with a mix that includes order, match and one written answer
+  const byTopic = {}; S.qs.forEach((q, i) => { (byTopic[q.tp] = byTopic[q.tp] || []).push(i); });
+  const pick = new Set();
+  Object.values(byTopic).forEach(list => pick.add(shuffle(list.slice())[0]));
+  const kinds = ['order', 'match', 'write'];
+  kinds.forEach(k => { const c = shuffle(S.qs.map((q, i) => q.k === k ? i : -1).filter(i => i >= 0 && !pick.has(i))); if (c.length && ![...pick].some(i => S.qs[i].k === k)) pick.add(c[0]); });
+  shuffle(S.qs.map((q, i) => i)).forEach(i => { if (pick.size < 14 && S.qs[i].k !== 'write') pick.add(i); });
+  Z = { mode:'test', queue:shuffle([...pick]), pos:0, points:0, max:0, wrong:[] };
+  show('quiz'); nextQ();
+}
+function startMistakes(list) { Z = { mode:'practice', queue:shuffle(list.slice()), pos:0, points:0, max:0, wrong:[] }; show('quiz'); nextQ(); }
+$('quizBack').onclick = () => { renderSubject(); show('subject'); };
+
+function nextQ() {
+  if (Z.pos >= Z.queue.length) return finishQuiz();
+  const i = Z.queue[Z.pos], q = S.qs[i];
+  Z.cur = { i, q, misses:0, done:false };
+  $('quizInfo').textContent = (Z.mode === 'test' ? '📝 ' : '🎯 ') + (Z.pos + 1) + ' / ' + Z.queue.length;
+  const tp = S.topics.find(t => t[0] === q.tp);
+  let h = '<div class="qhead"><span>' + tp[1] + ' ' + esc(tp[2][0]) + '</span><span class="spacer"></span><button type="button" class="chip" id="sayQ">🔊</button></div>';
+  if (q.k === 'tf') h += '<div style="color:var(--muted); font-weight:700; margin-top:6px">' + T(UI.tfQ) + '</div>';
+  h += '<div class="qtext">' + T(q.q) + '</div>';
+  if (q.k === 'mc') {
+    const order = shuffle(q.a.map((_, j) => j));
+    h += '<div class="opts">' + order.map(j => '<button type="button" class="opt" data-mc="' + j + '">' + T(q.a[j]) + '</button>').join('') + '</div>';
+  } else if (q.k === 'tf') {
+    h += '<div class="tfrow"><button type="button" class="opt" data-tf="1">' + T(UI.tfTrue) + '</button><button type="button" class="opt" data-tf="0">' + T(UI.tfFalse) + '</button></div>';
+  } else if (q.k === 'match') {
+    Z.cur.sel = null; Z.cur.left = q.p.length;
+    const rights = shuffle(q.p.map((_, j) => j));
+    h += '<div style="color:var(--muted); font-size:16px; margin-bottom:8px">' + T(UI.matchHelp) + '</div><div class="match"><div class="col">'
+      + q.p.map((p, j) => '<button type="button" class="opt" data-ml="' + j + '">' + T(p[0]) + '</button>').join('') + '</div><div class="col">'
+      + rights.map(j => '<button type="button" class="opt" data-mr="' + j + '">' + T(q.p[j][1]) + '</button>').join('') + '</div></div>';
+  } else if (q.k === 'order') {
+    Z.cur.n = 0;
+    h += '<div style="color:var(--muted); font-size:16px; margin-bottom:8px">' + T(UI.orderHelp) + '</div><div class="built" id="built"></div><div class="opts">'
+      + shuffle(q.s.map((_, j) => j)).map(j => '<button type="button" class="opt" data-or="' + j + '">' + T(q.s[j]) + '</button>').join('') + '</div>';
+  } else if (q.k === 'write') {
+    h += '<div class="explain">' + T(UI.writeHelp) + '</div><button type="button" class="big blue" id="showModel" style="margin-top:10px">' + T(UI.show) + '</button><div id="modelBox"></div>';
+  }
+  h += '<div id="after"></div>';
+  $('quizCard').innerHTML = h;
+  window.scrollTo(0, 0);
+  speak(q.q[0]);
+}
+function lockAll() { $('quizCard').querySelectorAll('.opt').forEach(o => { o.disabled = true; }); }
+function result(ok) {
+  const c = Z.cur; if (c.done) return; c.done = true;
+  const id = qid(S, c.i);
+  Z.max++;
+  if (ok) { Z.points++; mastery[id] = (mastery[id] || 0) + 1; }
+  else { mastery[id] = 0; Z.wrong.push(c.i); if (Z.mode === 'practice' && Z.queue.slice(Z.pos + 1).indexOf(c.i) < 0) Z.queue.splice(Math.min(Z.queue.length, Z.pos + 4), 0, c.i); }
+  save('hsuMastery', mastery);
+  const q = c.q;
+  let a = '<div class="fb ' + (ok ? 'ok' : 'no') + '">' + T(ok ? UI.right : UI.wrong) + '</div>';
+  if (q.x) a += '<div class="explain">💡 ' + T(q.x) + '</div>';
+  a += '<button type="button" class="big" id="nextBtn" style="margin-top:12px">' + T(UI.next) + '</button>';
+  $('after').innerHTML = a;
+  $('nextBtn').onclick = () => { Z.pos++; nextQ(); };
+  $('after').scrollIntoView({ behavior:'smooth', block:'nearest' });
+  speak(ok ? 'Richtig!' : (q.x ? q.x[0] : 'Leider falsch.'));
+}
+function wiggle(el) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); }
+$('quizCard').addEventListener('click', e => {
+  if (!Z || !Z.cur) return;
+  const c = Z.cur, q = c.q, t = e.target;
+  if (t.closest('#sayQ')) return speak(q.q[0]);
+  if (c.done) return;
+  const mc = t.closest('[data-mc]'), tf = t.closest('[data-tf]'), ml = t.closest('[data-ml]'), mr = t.closest('[data-mr]'), or = t.closest('[data-or]');
+  if (mc) {
+    const ok = mc.dataset.mc === '0';
+    lockAll(); mc.classList.add(ok ? 'right' : 'wrong');
+    if (!ok) $('quizCard').querySelector('[data-mc="0"]').classList.add('right');
+    return result(ok);
+  }
+  if (tf) {
+    const ok = (tf.dataset.tf === '1') === q.ok;
+    lockAll(); tf.classList.add(ok ? 'right' : 'wrong');
+    if (!ok) $('quizCard').querySelector('[data-tf="' + (q.ok ? 1 : 0) + '"]').classList.add('right');
+    return result(ok);
+  }
+  if (ml && !ml.disabled) { $('quizCard').querySelectorAll('[data-ml]').forEach(b => b.classList.remove('sel')); ml.classList.add('sel'); c.sel = +ml.dataset.ml; return; }
+  if (mr && !mr.disabled) {
+    if (c.sel === null) return wiggle(mr);
+    const ok = q.p[c.sel][1][0].trim() === q.p[+mr.dataset.mr][1][0].trim();   // equal labels count as the same answer
+    const lb = $('quizCard').querySelector('[data-ml="' + c.sel + '"]');
+    if (ok) {
+      lb.classList.remove('sel'); lb.classList.add('right'); lb.disabled = true; mr.classList.add('right'); mr.disabled = true;
+      c.sel = null; c.left--;
+      if (!c.left) result(c.misses === 0);
+    } else { c.misses++; wiggle(mr); }
+    return;
+  }
+  if (or && !or.disabled) {
+    if (+or.dataset.or === c.n) {
+      or.disabled = true; or.classList.add('done');
+      $('built').insertAdjacentHTML('beforeend', '<div>' + (c.n + 1) + '. ' + T(q.s[c.n]) + '</div>');
+      c.n++;
+      if (c.n === q.s.length) result(c.misses === 0);
+    } else { c.misses++; wiggle(or); }
+    return;
+  }
+  if (t.closest('#showModel')) {
+    t.closest('#showModel').hidden = true;
+    $('modelBox').innerHTML = '<div class="model">' + T(q.m) + '<div style="font-size:16px; font-weight:700; margin-top:8px">' + T(UI.mustHave) + '</div><div class="keys">' + q.keys.map(k => '<span>' + esc(k) + '</span>').join('') + '</div></div>'
+      + '<div class="row" style="margin-top:10px"><button type="button" class="big" id="wYes" style="flex:1">' + T(UI.had) + '</button><button type="button" class="big grey" id="wNo" style="flex:1">' + T(UI.hadNot) + '</button></div>';
+    $('wYes').onclick = () => { $('wYes').disabled = $('wNo').disabled = true; result(true); };
+    $('wNo').onclick = () => { $('wYes').disabled = $('wNo').disabled = true; result(false); };
+    speak(q.m[0]);
+  }
+});
+
+function gradeFor(p) { return p >= 90 ? 1 : p >= 77 ? 2 : p >= 64 ? 3 : p >= 50 ? 4 : p >= 30 ? 5 : 6; }
+function finishQuiz() {
+  const pct = Z.max ? Math.round(100 * Z.points / Z.max) : 0;
+  const uniq = [...new Set(Z.wrong)];
+  let h = '';
+  if (Z.mode === 'test') {
+    const best = load('hsuBest', {}); best[S.id] = Math.max(best[S.id] || 0, pct); save('hsuBest', best);
+    const g = gradeFor(pct);
+    h += '<h2 style="text-align:center">' + T(UI.result) + '</h2><div class="grade" style="color:' + (g <= 2 ? 'var(--good)' : g <= 4 ? 'var(--accent2)' : 'var(--bad)') + '">' + g + '</div>'
+      + '<p class="sub">' + esc(UI.grade[0]) + ' · ' + Z.points + ' / ' + Z.max + ' (' + pct + '%)</p>';
+    if (g <= 2) confetti();
+  } else {
+    h += '<h2 style="text-align:center">' + T(UI.doneP) + '</h2><p class="sub">' + Z.points + ' / ' + Z.max + ' ' + esc('beim ersten Versuch richtig') + '</p>';
+  }
+  if (uniq.length) {
+    h += '<h2 style="margin-top:14px">' + T(UI.mistakes) + '</h2>' + uniq.map(i => { const q = S.qs[i]; return '<div class="mistake"><b>' + esc(q.q[0]) + '</b>' + (q.k === 'mc' ? '<br>✔ ' + esc(q.a[0][0]) : q.k === 'tf' ? '<br>✔ ' + (q.ok ? 'richtig' : 'falsch') : '') + (q.x ? '<br>💡 ' + esc(q.x[0]) : q.m ? '<br>💡 ' + esc(q.m[0]) : q.k === 'order' ? '<br>💡 ' + q.s.map((s, j) => (j + 1) + '. ' + esc(s[0])).join(' · ') : q.k === 'match' ? '<br>💡 ' + q.p.map(p => esc(p[0][0]) + ' → ' + esc(p[1][0].trim())).join(' · ') : '') + '</div>'; }).join('');
+    h += '<button type="button" class="big orange" id="fixBtn" style="margin-top:12px">' + T(UI.fixMist) + '</button>';
+  } else h += '<p class="sub" style="margin-top:10px">' + T(UI.noMist) + '</p>';
+  h += '<button type="button" class="big blue" id="homeBtn" style="margin-top:10px">' + T(UI.home) + '</button>';
+  $('quizCard').innerHTML = h; $('quizInfo').textContent = '🏁';
+  if (uniq.length) $('fixBtn').onclick = () => startMistakes(uniq);
+  $('homeBtn').onclick = () => { renderSubject(); show('subject'); };
+  window.scrollTo(0, 0);
+}
+function confetti() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const pool = ['🍂', '🌳', '⭐', '🍁', '🌰', '🎉'];
+  for (let i = 0; i < 30; i++) { const d = document.createElement('div'); d.className = 'confetti'; d.textContent = pool[i % pool.length]; d.style.left = Math.random() * 100 + 'vw'; d.style.animationDelay = Math.random() * .8 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
+}
+renderHome();
+</script>
+</body>
+</html>
