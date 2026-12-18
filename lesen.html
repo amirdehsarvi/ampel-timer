@@ -60,6 +60,8 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
 .tile .em{font-size:30px; display:block}
 .tile .nm{font-size:13px; font-weight:700; display:block; margin-top:2px; min-height:2.2em}
 .tile .st{font-size:12px; letter-spacing:-1px; display:block; margin-top:2px; color:#b45309}
+.tile .fl{position:absolute; top:3px; right:6px; font-size:15px}
+.orig{font-size:15px; font-weight:700; color:var(--muted); margin-top:2px}
 .tile .no{position:absolute; top:4px; left:8px; font-size:12px; font-weight:800; color:var(--muted)}
 .tile.done{background:#dcfce7}
 .tile.guided::after{content:'🎓'; position:absolute; top:2px; right:6px; font-size:15px}
@@ -149,6 +151,9 @@ button:focus-visible{outline:3px solid var(--ink); outline-offset:3px}
         <button type="button" id="lv3" data-t>🌳 Stufe 3</button>
         <button type="button" id="lv4" data-t>📜 Saadi</button>
         <button type="button" id="lv5" data-t>👑 Märchen</button>
+        <button type="button" id="lv6" data-t>🌍 Welt</button>
+        <button type="button" id="lv7">🇪🇸 Español</button>
+        <button type="button" id="lv8">🇬🇧 English</button>
       </div>
       <div class="tiles" id="tiles" style="margin-top:10px"></div>
       <p class="sub" style="font-size:15px; margin-top:10px" data-t>🎓 = Geschichte mit Detektiv-Hilfe: Sie zeigt dir, wie man denkt.</p>
@@ -235,12 +240,13 @@ $('helpBtn').onclick = () => { help = help === '' ? 'es' : help === 'es' ? 'fa' 
 
 // ---------- reading aloud (questions only: the story is Ahoora's to read) ----------
 let voiceOn = load('lsVoice', true);
-let deVoice = null;
-function pickVoice() { try { const v = speechSynthesis.getVoices(); deVoice = v.find(x => /^de[-_]DE/i.test(x.lang)) || v.find(x => /^de/i.test(x.lang)) || null; } catch (_) {} }
+let LG = 'de';
+const VO = {}, LOC = { de:'de-DE', es:'es-ES', en:'en-GB' };
+function pickVoice() { try { const v = speechSynthesis.getVoices(); Object.keys(LOC).forEach(k => { VO[k] = v.find(x => x.lang.replace('_', '-').toLowerCase() === LOC[k].toLowerCase()) || v.find(x => x.lang.toLowerCase().startsWith(k)) || null; }); } catch (_) {} }
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (_) {}
 function speak(text) {
   if (!voiceOn) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'de-DE'; if (deVoice) u.voice = deVoice; u.rate = .9; speechSynthesis.speak(u); } catch (_) {}
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = LOC[LG]; if (VO[LG]) u.voice = VO[LG]; u.rate = .9; speechSynthesis.speak(u); } catch (_) {}
 }
 function voiceLabel() { $('voiceBtn').innerHTML = T(voiceOn ? ['🔊 Fragen vorlesen: an', 'leer preguntas en voz alta: sí', 'خواندن سؤال‌ها با صدا: روشن'] : ['🔇 Fragen vorlesen: aus', 'leer preguntas en voz alta: no', 'خواندن سؤال‌ها با صدا: خاموش']); }
 $('voiceBtn').onclick = () => { voiceOn = !voiceOn; save('lsVoice', voiceOn); voiceLabel(); };
@@ -439,13 +445,13 @@ function renderHome() {
   $('sDone').textContent = n + '/' + STORIES.length; $('sStars').textContent = stars; $('sBadge').textContent = lessonsDone ? '🏅' : '–';
   const nx = nextStory();
   $('nextSub').innerHTML = nx ? esc('Nr. ' + nx.n + ' · ' + nx.e + ' ' + nx.t) : '';
-  [1, 2, 3, 4, 5].forEach(l => $('lv' + l).setAttribute('aria-pressed', String(level === l)));
+  [1, 2, 3, 4, 5, 6, 7, 8].forEach(l => $('lv' + l).setAttribute('aria-pressed', String(level === l)));
   $('tiles').innerHTML = STORIES.filter(s => s.l === level || (level === 5 && s.m)).sort((a, b) => (a.l === 5) - (b.l === 5) || a.n - b.n).map(s =>
-    '<button type="button" class="tile' + (done[s.n] !== undefined ? ' done' : '') + (s.g ? ' guided' : '') + '" data-n="' + s.n + '"><span class="no">' + s.n + '</span><span class="em">' + s.e + '</span><span class="nm">' + esc(s.t) + '</span>'
+    '<button type="button" class="tile' + (done[s.n] !== undefined ? ' done' : '') + (s.g ? ' guided' : '') + '" data-n="' + s.n + '"><span class="no">' + s.n + '</span>' + (s.o && ORIG[s.o] ? '<span class="fl">' + ORIG[s.o][0] + '</span>' : '') + '<span class="em">' + s.e + '</span><span class="nm">' + esc(s.t) + '</span>'
     + '<span class="st">' + (done[s.n] !== undefined ? '⭐'.repeat(done[s.n]) + '☆'.repeat(s.q.length + (s.w ? 1 : 0) - done[s.n]) : '') + '</span></button>').join('');
   voiceLabel();
 }
-[1, 2, 3, 4, 5].forEach(l => { $('lv' + l).onclick = () => { level = l; save('lsLevel', l); renderHome(); }; });
+[1, 2, 3, 4, 5, 6, 7, 8].forEach(l => { $('lv' + l).onclick = () => { level = l; save('lsLevel', l); renderHome(); }; });
 $('tiles').onclick = e => { const t = e.target.closest('.tile'); if (t) openStory(+t.dataset.n); };
 $('nextBtn').onclick = () => { const s = nextStory(); if (s) openStory(s.n); };
 
@@ -458,7 +464,7 @@ function sentences(par) {   // split at . ! ? (also after a closing quote) follo
     if (/[.!?…]/.test(par[i]) && !(par[i] === '.' && /\d/.test(par[i - 1] || ''))) {   // „1. April“ is not a sentence end
       let j = i + 1;
       while (j < par.length && /[“"”‘’»]/.test(par[j])) { cur += par[j]; j++; }
-      if (j >= par.length || (par[j] === ' ' && /[A-ZÄÖÜ„"»0-9–-]/.test(par[j + 1] || ''))) { out.push(cur.trim()); cur = ''; i = j - 1; }
+      if (j >= par.length || (par[j] === ' ' && /[A-ZÄÖÜÁÉÍÓÚÑ¿¡„"«»“0-9–-]/.test(par[j + 1] || ''))) { out.push(cur.trim()); cur = ''; i = j - 1; }
       else i = j - 1;
     }
   }
@@ -468,14 +474,15 @@ function sentences(par) {   // split at . ! ? (also after a closing quote) follo
 function openStory(n) {
   ST = STORIES.find(s => s.n === n); if (!ST) return;
   ST.stars = 0; ST.qi = -1;
-  $('stEm').textContent = ST.e; $('stTitle').textContent = ST.t;
-  $('stNo').innerHTML = esc('Nr. ' + ST.n + ' · ' + ['', '🌱 Stufe 1', '🌿 Stufe 2', '🌳 Stufe 3', '📜 Saadi', '👑 Märchen'][ST.l]) + (ST.g ? ' · 🎓 ' + esc('mit Detektiv-Hilfe') : '');
+  $('stEm').textContent = ST.e; $('stTitle').innerHTML = esc(ST.t) + (ST.o && ORIG[ST.o] ? '<div class="orig">' + esc(origLine(ST)) + '</div>' : '');
+  LG = ST.lg || 'de'; $('stText').lang = LG;
+  $('stNo').innerHTML = esc('Nr. ' + ST.n + ' · ' + ['', '🌱 Stufe 1', '🌿 Stufe 2', '🌳 Stufe 3', '📜 Saadi', '👑 Märchen', '🌍 Welt', '🇪🇸 Español', '🇬🇧 English'][ST.l]) + (ST.g ? ' · 🎓 ' + esc('mit Detektiv-Hilfe') : '');
   $('stText').innerHTML = ST.s.split(/\n+/).map(p => '<p>' + sentences(p).map(s => '<span class="sen">' + esc(s) + '</span>').join(' ') + '</p>').join('');
   $('qArea').innerHTML = ''; $('readDone').hidden = false; Q = null;
   $('storyStars').textContent = '⭐ 0';
   show('story');
 }
-$('storyBack').onclick = () => { try { speechSynthesis.cancel(); } catch (_) {} renderHome(); show('home'); };
+$('storyBack').onclick = () => { try { speechSynthesis.cancel(); } catch (_) {} LG = 'de'; renderHome(); show('home'); };
 $('readDone').onclick = () => { $('readDone').hidden = true; nextQ(); };
 function highlight(ev, scroll) {
   const sens = [...$('stText').querySelectorAll('.sen')];
@@ -598,7 +605,7 @@ function finish() {
   $('qArea').appendChild(box);
   box.scrollIntoView({ behavior:'smooth', block:'start' });
   if (nx) $('goNext').onclick = () => openStory(nx.n);
-  $('goHome').onclick = () => { renderHome(); show('home'); };
+  $('goHome').onclick = () => { LG = 'de'; renderHome(); show('home'); };
   Q = null;
   if (all) confetti();
 }
